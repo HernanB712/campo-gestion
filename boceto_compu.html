@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campo · Boceto compu</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cg fill='%23d4a017'%3E%3Crect x='15' y='8' width='2' height='18' rx='1'/%3E%3Cellipse cx='11' cy='12' rx='3.5' ry='2' transform='rotate(-30 11 12)'/%3E%3Cellipse cx='11' cy='17' rx='3.5' ry='2' transform='rotate(-30 11 17)'/%3E%3Cellipse cx='21' cy='12' rx='3.5' ry='2' transform='rotate(30 21 12)'/%3E%3Cellipse cx='21' cy='17' rx='3.5' ry='2' transform='rotate(30 21 17)'/%3E%3Cellipse cx='16' cy='8' rx='2' ry='3'/%3E%3C/g%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --page-bg:#eef0f0; --page-ink:#1b1f22; --page-muted:#5b6166; --tag-bg:#ffffff; --tag-border:#d7dadb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --page-bg:#07090b; --page-ink:#e6edf3; --page-muted:#7b828a; --tag-bg:#15181b; --tag-border:#272b2f; }
+  }
+  :root[data-theme="dark"]{ --page-bg:#07090b; --page-ink:#e6edf3; --page-muted:#7b828a; --tag-bg:#15181b; --tag-border:#272b2f; }
+  :root[data-theme="light"]{ --page-bg:#eef0f0; --page-ink:#1b1f22; --page-muted:#5b6166; --tag-bg:#ffffff; --tag-border:#d7dadb; }
+
+  /* Fixed tokens — the app itself commits to one dark theme (CLAUDE.md), independent of viewer preference */
+  :root{
+    --bg:#0d1117; --surface:#161b22; --surface2:#1d232b; --surface3:#242b34; --border:#2a3038;
+    --text:#e6edf3; --muted:#8b949e; --gold:#d4a017; --gold-bright:#f0c040;
+    --soja:#f0c040; --maiz:#f97316; --girasol:#a3e635; --trigo:#a8b4c0;
+    --accent:#58a6ff; --success:#3fb950; --danger:#f85149;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{
+    background:var(--page-bg); color:var(--page-ink);
+    font-family:'IBM Plex Sans', -apple-system, 'Segoe UI', sans-serif;
+    min-height:100vh; padding:2.25rem 1.5rem 3rem; display:flex; flex-direction:column; align-items:center; gap:1.1rem;
+  }
+  .boceto-tag{
+    font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:0.72rem; letter-spacing:0.08em;
+    text-transform:uppercase; color:var(--page-muted); background:var(--tag-bg);
+    border:1px solid var(--tag-border); padding:0.4rem 0.85rem; border-radius:999px;
+  }
+  .boceto-tag b{ color:var(--gold-bright); font-weight:600; }
+
+  .browser{
+    width:100%; max-width:1320px; background:#000; border-radius:16px; padding:10px 10px 0;
+    box-shadow:0 40px 80px -30px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  }
+  .browser-bar{ display:flex; align-items:center; gap:0.6rem; padding:0.5rem 0.6rem 0.7rem; }
+  .dot{ width:10px; height:10px; border-radius:50%; background:#30363d; }
+  .browser-url{
+    flex:1; margin-left:0.5rem; background:#1b1f24; border:1px solid #2a3038; border-radius:7px;
+    color:#6b7280; font-family:'IBM Plex Mono', monospace; font-size:0.72rem; padding:0.3rem 0.8rem;
+  }
+
+  .app{ background:var(--bg); border-radius:10px 10px 0 0; overflow:hidden; }
+
+  header{
+    background:var(--surface); border-bottom:1px solid var(--border); padding:0 1.75rem;
+    display:flex; align-items:center; justify-content:space-between; height:60px;
+  }
+  .brand-group{ display:flex; align-items:center; gap:1rem; }
+  .logo{ display:flex; align-items:center; gap:0.5rem; font-family:'Playfair Display', Georgia, serif; font-weight:900; font-size:1.25rem; color:var(--text); letter-spacing:-0.4px; }
+  .logo svg{ width:22px; height:22px; }
+  .logo span{ color:var(--gold); }
+  .mock-pill{
+    font-family:'IBM Plex Mono', monospace; font-size:0.62rem; letter-spacing:0.07em; text-transform:uppercase;
+    color:var(--gold-bright); background:rgba(212,160,23,0.12); border:1px solid rgba(212,160,23,0.35);
+    padding:0.25rem 0.55rem; border-radius:999px;
+  }
+  nav{ display:flex; gap:0.25rem; }
+  nav button{
+    background:none; border:none; color:var(--muted); font-family:'IBM Plex Sans', sans-serif; font-size:0.85rem;
+    font-weight:500; padding:0.5rem 1rem; cursor:pointer; border-radius:6px; letter-spacing:0.3px;
+    transition:all .15s;
+  }
+  nav button:hover{ color:var(--text); background:var(--surface2); }
+  nav button.active{ color:var(--text); background:var(--surface2); }
+  .user-badge{ display:flex; align-items:center; gap:0.5rem; font-size:0.78rem; color:var(--muted); }
+  .user-badge .who{ color:var(--text); font-weight:500; }
+  .user-dot{ width:7px; height:7px; border-radius:50%; background:var(--success); }
+
+  main{ padding:1.75rem 1.75rem 2.25rem; max-width:1400px; margin:0 auto; }
+
+  /* FIELD CARDS */
+  .fields-row{ display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; margin-bottom:2rem; }
+  @media (max-width:860px){ .fields-row{ grid-template-columns:1fr; } }
+  .field-card{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:1.25rem 1.4rem 1.1rem; }
+  .field-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:0.9rem; }
+  .field-name{ font-family:'Playfair Display', Georgia, serif; font-weight:700; font-size:1.25rem; color:var(--text); }
+  .field-campaign{ font-family:'IBM Plex Mono', monospace; font-size:0.68rem; color:var(--muted); background:var(--surface2); border:1px solid var(--border); padding:0.2rem 0.55rem; border-radius:999px; }
+  .field-rows{ display:flex; flex-direction:column; }
+  .f-row{ display:flex; justify-content:space-between; padding:0.4rem 0; font-size:0.86rem; color:var(--muted); }
+  .f-row .amt{ font-family:'IBM Plex Mono', monospace; font-variant-numeric:tabular-nums; color:var(--text); }
+  .f-row.sub{ border-top:1px solid var(--border); margin-top:0.2rem; padding-top:0.55rem; font-weight:600; color:var(--text); }
+  .f-row.sub .amt{ font-size:0.95rem; }
+  .f-row.total{ border-top:1px solid var(--border); margin-top:0.2rem; padding-top:0.6rem; font-weight:700; color:var(--text); font-size:0.95rem; }
+  .f-row.total .amt{ font-size:1.15rem; }
+  .f-row.total .amt.pos{ color:var(--success); }
+  .f-row.total .amt.neg{ color:var(--danger); }
+  .rent-compare{ display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin-top:0.9rem; padding-top:0.85rem; border-top:1px dashed var(--border); }
+  .rent-note{ font-size:0.72rem; color:var(--muted); line-height:1.4; max-width:280px; }
+  .rent-chip{ font-family:'IBM Plex Mono', monospace; font-size:0.78rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:7px; white-space:nowrap; }
+  .rent-chip.pos{ color:var(--success); background:rgba(63,185,80,0.12); border:1px solid rgba(63,185,80,0.3); }
+  .rent-chip.neg{ color:var(--danger); background:rgba(248,81,73,0.12); border:1px solid rgba(248,81,73,0.3); }
+
+  /* TABS */
+  .tab-panel{ display:none; }
+  .tab-panel.active{ display:block; }
+  .section-title{ font-family:'Playfair Display', Georgia, serif; font-size:1.3rem; font-weight:700; color:var(--text); margin-bottom:1.1rem; display:flex; align-items:center; justify-content:space-between; }
+  .btn-gold{
+    font-family:'IBM Plex Sans', sans-serif; font-weight:600; font-size:0.82rem; color:#1a1304;
+    background:linear-gradient(180deg, var(--gold-bright), var(--gold)); border:none; border-radius:8px;
+    padding:0.55rem 1rem; cursor:pointer;
+  }
+
+  /* GASTOS */
+  .chip-row{ display:flex; gap:0.5rem; margin-bottom:1.1rem; flex-wrap:wrap; }
+  .chip{ font-size:0.75rem; color:var(--muted); background:var(--surface2); border:1px solid var(--border); padding:0.35rem 0.75rem; border-radius:999px; cursor:pointer; }
+  .chip.active{ color:var(--text); border-color:var(--gold); background:rgba(212,160,23,0.1); }
+  table{ width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .table-wrap{ overflow-x:auto; border-radius:10px; }
+  th,td{ padding:0.65rem 1rem; text-align:left; font-size:0.82rem; border-top:1px solid var(--border); white-space:nowrap; }
+  th{ color:var(--muted); font-weight:500; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.05em; border-top:none; }
+  td.amt, th.amt{ font-family:'IBM Plex Mono', monospace; font-variant-numeric:tabular-nums; text-align:right; }
+  .rubro-tag{ font-size:0.7rem; padding:0.15rem 0.5rem; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+  .rubro-tag.directo{ color:var(--soja); border-color:rgba(240,192,64,0.4); }
+  .rubro-tag.comer{ color:var(--accent); border-color:rgba(88,166,255,0.4); }
+  .rubro-tag.estructura{ color:var(--girasol); border-color:rgba(163,230,53,0.4); }
+  .rubro-tag.mejora{ color:var(--trigo); border-color:rgba(168,180,192,0.4); }
+
+  /* STOCK */
+  .stock-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+  .cereal-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .cereal-card-header{ padding:0.9rem 1.1rem; display:flex; align-items:center; justify-content:space-between; }
+  .cereal-name{ font-family:'Playfair Display', Georgia, serif; font-size:1.1rem; font-weight:700; }
+  .cereal-total{ font-family:'IBM Plex Mono', monospace; font-size:1.25rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  .cereal-usd{ font-family:'IBM Plex Mono', monospace; font-size:0.75rem; color:var(--muted); text-align:right; }
+  .card-soja{ border-top:3px solid var(--soja); } .card-soja .cereal-name{ color:var(--soja); }
+  .card-maiz{ border-top:3px solid var(--maiz); } .card-maiz .cereal-name{ color:var(--maiz); }
+  .card-girasol{ border-top:3px solid var(--girasol); } .card-girasol .cereal-name{ color:var(--girasol); }
+  .card-trigo{ border-top:3px solid var(--trigo); } .card-trigo .cereal-name{ color:var(--trigo); }
+  .acopio-table th, .acopio-table td{ padding:0.4rem 1.1rem; font-size:0.78rem; }
+  .acopio-table tr.subtotal td{ background:var(--surface2); font-weight:600; }
+  .total-bar{ background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:1rem 1.3rem; display:flex; gap:2.5rem; flex-wrap:wrap; }
+  .total-item label{ display:block; font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:0.2rem; }
+  .total-item .val{ font-family:'IBM Plex Mono', monospace; font-size:1.3rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  .total-item .val.green{ color:var(--success); }
+
+  /* PRECIOS */
+  .prices-bar{ background:#0a0e13; border:1px solid var(--border); border-radius:10px; padding:0.7rem 1.3rem; display:flex; gap:2rem; flex-wrap:wrap; align-items:center; margin-bottom:1.2rem; font-family:'IBM Plex Mono', monospace; font-size:0.82rem; }
+  .price-item{ display:flex; align-items:center; gap:0.5rem; }
+  .price-label{ color:var(--muted); }
+  .price-date{ color:var(--muted); font-size:0.72rem; margin-left:auto; }
+  .chart-box{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.3rem; }
+  .chart-legend{ display:flex; gap:1.3rem; margin-top:0.8rem; flex-wrap:wrap; }
+  .legend-item{ display:flex; align-items:center; gap:0.4rem; font-size:0.78rem; color:var(--muted); }
+  .legend-dot{ width:9px; height:9px; border-radius:50%; }
+
+  /* CALENDARIO */
+  .cal-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; }
+  @media (max-width:860px){ .cal-grid{ grid-template-columns:1fr; } }
+  .cal-month{ background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .cal-month-head{ padding:0.75rem 1.1rem; font-family:'Playfair Display', Georgia, serif; font-weight:700; color:var(--text); border-bottom:1px solid var(--border); }
+  .cal-section{ padding:0.8rem 1.1rem; }
+  .cal-section + .cal-section{ border-top:1px solid var(--border); }
+  .cal-label{ font-size:0.66rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin-bottom:0.5rem; }
+  .cal-label.in{ color:var(--success); }
+  .cal-label.out{ color:var(--danger); }
+  .cal-line{ display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text); padding:0.25rem 0; }
+  .cal-line .amt{ font-family:'IBM Plex Mono', monospace; font-variant-numeric:tabular-nums; }
+  .cal-empty{ font-size:0.78rem; color:var(--muted); font-style:italic; }
+  .cal-net{ padding:0.65rem 1.1rem; font-family:'IBM Plex Mono', monospace; font-weight:600; font-variant-numeric:tabular-nums; border-top:1px solid var(--border); background:var(--surface2); display:flex; justify-content:space-between; font-size:0.85rem; }
+  .cal-net .pos{ color:var(--success); } .cal-net .neg{ color:var(--danger); }
+</style>
+</head>
+<body>
+
+<div class="boceto-tag"><b>Boceto</b> · vista compu · datos de ejemplo, sin funcionalidad</div>
+
+<div class="browser">
+  <div class="browser-bar">
+    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    <div class="browser-url">campo.app</div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="brand-group">
+        <div class="logo">
+          <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="6" fill="#0d1117"/><g fill="#d4a017"><rect x="15" y="8" width="2" height="18" rx="1"/><ellipse cx="11" cy="12" rx="3.5" ry="2" transform="rotate(-30 11 12)"/><ellipse cx="11" cy="17" rx="3.5" ry="2" transform="rotate(-30 11 17)"/><ellipse cx="21" cy="12" rx="3.5" ry="2" transform="rotate(30 21 12)"/><ellipse cx="21" cy="17" rx="3.5" ry="2" transform="rotate(30 21 17)"/><ellipse cx="16" cy="8" rx="2" ry="3"/></g></svg>
+          Campo · <span>Gestión</span>
+        </div>
+        <div class="mock-pill">boceto</div>
+      </div>
+      <nav>
+        <button class="tab-btn active" data-tab="gastos">Gastos</button>
+        <button class="tab-btn" data-tab="stock">Stock</button>
+        <button class="tab-btn" data-tab="precios">Precios</button>
+        <button class="tab-btn" data-tab="calendario">Calendario</button>
+      </nav>
+      <div class="user-badge"><span class="user-dot"></span> Conectado como <span class="who">Hernán</span></div>
+    </header>
+
+    <main>
+      <div class="fields-row">
+        <div class="field-card">
+          <div class="field-head">
+            <div class="field-name">Campo Norte <span style="font-size:0.7rem; color:var(--muted); font-family:'IBM Plex Sans',sans-serif; font-weight:400;">(nombre de ejemplo)</span></div>
+            <div class="field-campaign">Campaña 2026/27 · 180 ha</div>
+          </div>
+          <div class="field-rows">
+            <div class="f-row"><span>Ingresos (ventas)</span><span class="amt">$ 340.000</span></div>
+            <div class="f-row"><span>Costos directos</span><span class="amt">− $ 150.000</span></div>
+            <div class="f-row"><span>Comercialización</span><span class="amt">− $ 28.000</span></div>
+            <div class="f-row sub"><span>Margen bruto</span><span class="amt">$ 162.000</span></div>
+            <div class="f-row"><span>Estructura</span><span class="amt">− $ 58.000</span></div>
+            <div class="f-row total"><span>Resultado</span><span class="amt pos">U$S 104.000</span></div>
+          </div>
+          <div class="rent-compare">
+            <div class="rent-note">vs. alquilarlo: 180 ha × 16 qq soja/ha × U$S 30 = <b style="color:var(--text)">U$S 86.400</b></div>
+            <div class="rent-chip pos">+20% vs. alquiler</div>
+          </div>
+        </div>
+
+        <div class="field-card">
+          <div class="field-head">
+            <div class="field-name">Campo Sur <span style="font-size:0.7rem; color:var(--muted); font-family:'IBM Plex Sans',sans-serif; font-weight:400;">(nombre de ejemplo)</span></div>
+            <div class="field-campaign">Campaña 2026/27 · 95 ha</div>
+          </div>
+          <div class="field-rows">
+            <div class="f-row"><span>Ingresos (ventas)</span><span class="amt">$ 150.000</span></div>
+            <div class="f-row"><span>Costos directos</span><span class="amt">− $ 72.000</span></div>
+            <div class="f-row"><span>Comercialización</span><span class="amt">− $ 14.000</span></div>
+            <div class="f-row sub"><span>Margen bruto</span><span class="amt">$ 64.000</span></div>
+            <div class="f-row"><span>Estructura</span><span class="amt">− $ 26.000</span></div>
+            <div class="f-row total"><span>Resultado</span><span class="amt neg">U$S 38.000</span></div>
+          </div>
+          <div class="rent-compare">
+            <div class="rent-note">vs. alquilarlo: 95 ha × 16 qq soja/ha × U$S 30 = <b style="color:var(--text)">U$S 45.600</b></div>
+            <div class="rent-chip neg">−17% vs. alquiler</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GASTOS -->
+      <section class="tab-panel active" id="panel-gastos">
+        <div class="section-title">
+          Gastos <button class="btn-gold">+ Cargar gasto</button>
+        </div>
+        <div class="chip-row">
+          <div class="chip active">Todos</div>
+          <div class="chip">Directos</div>
+          <div class="chip">Comercialización</div>
+          <div class="chip">Estructura</div>
+          <div class="chip">Mejoras</div>
+        </div>
+        <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Campo</th><th>Rubro</th><th>Descripción</th><th class="amt">Monto</th><th>Cargado por</th></tr></thead>
+          <tbody>
+            <tr><td>24/12</td><td>Campo Norte</td><td><span class="rubro-tag directo">Agroquímicos</span></td><td>Glifosato + coadyuvante</td><td class="amt">$ 180.000</td><td>Hernán</td></tr>
+            <tr><td>23/12</td><td>Campo Sur</td><td><span class="rubro-tag comer">Flete</span></td><td>Flete cosecha a acopio ATS</td><td class="amt">$ 92.500</td><td>Hernán</td></tr>
+            <tr><td>22/12</td><td>Campo Norte</td><td><span class="rubro-tag estructura">Impuestos</span></td><td>Inmobiliario rural, 4ta cuota</td><td class="amt">$ 65.000</td><td>Mirta</td></tr>
+            <tr><td>20/12</td><td>Campo Sur</td><td><span class="rubro-tag directo">Labores</span></td><td>Pulverización aérea</td><td class="amt">$ 210.000</td><td>Hernán</td></tr>
+            <tr><td>18/12</td><td>Campo Norte</td><td><span class="rubro-tag estructura">Vehículos</span></td><td>Gasoil camioneta</td><td class="amt">$ 54.200</td><td>Mirta</td></tr>
+            <tr><td>15/12</td><td>Campo Sur</td><td><span class="rubro-tag mejora">Mejoras</span></td><td>Alambrado perimetral sector norte</td><td class="amt">$ 430.000</td><td>Hernán</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </section>
+
+      <!-- STOCK -->
+      <section class="tab-panel" id="panel-stock">
+        <div class="section-title">Stock</div>
+        <div class="stock-grid">
+          <div class="cereal-card card-soja">
+            <div class="cereal-card-header"><div class="cereal-name">Soja</div><div><div class="cereal-total">842 tn</div><div class="cereal-usd">≈ U$S 294.700</div></div></div>
+            <table class="acopio-table"><tbody>
+              <tr><td>Morel Vuliez</td><td class="amt">320 tn</td></tr>
+              <tr><td>ATS</td><td class="amt">280 tn</td></tr>
+              <tr><td>Cargill</td><td class="amt">242 tn</td></tr>
+              <tr class="subtotal"><td>Total</td><td class="amt">842 tn</td></tr>
+            </tbody></table>
+          </div>
+          <div class="cereal-card card-maiz">
+            <div class="cereal-card-header"><div class="cereal-name">Maíz</div><div><div class="cereal-total">510 tn</div><div class="cereal-usd">≈ U$S 102.000</div></div></div>
+            <table class="acopio-table"><tbody>
+              <tr><td>Morel Vuliez</td><td class="amt">210 tn</td></tr>
+              <tr><td>ATS</td><td class="amt">300 tn</td></tr>
+              <tr class="subtotal"><td>Total</td><td class="amt">510 tn</td></tr>
+            </tbody></table>
+          </div>
+          <div class="cereal-card card-girasol">
+            <div class="cereal-card-header"><div class="cereal-name">Girasol</div><div><div class="cereal-total">95 tn</div><div class="cereal-usd">≈ U$S 38.000</div></div></div>
+            <table class="acopio-table"><tbody>
+              <tr><td>Cargill</td><td class="amt">95 tn</td></tr>
+              <tr class="subtotal"><td>Total</td><td class="amt">95 tn</td></tr>
+            </tbody></table>
+          </div>
+          <div class="cereal-card card-trigo">
+            <div class="cereal-card-header"><div class="cereal-name">Trigo</div><div><div class="cereal-total">0 tn</div><div class="cereal-usd">≈ U$S 0</div></div></div>
+            <table class="acopio-table"><tbody>
+              <tr><td colspan="2" style="color:var(--muted); font-style:italic;">Sin stock cargado</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        <div class="total-bar">
+          <div class="total-item"><label>Valor total stock</label><div class="val green">U$S 434.700</div></div>
+          <div class="total-item"><label>Dólar MEP usado</label><div class="val">$ 1.248,50</div></div>
+          <div class="total-item"><label>Actualizado</label><div class="val" style="font-size:0.95rem; color:var(--muted);">28/12/2026</div></div>
+        </div>
+      </section>
+
+      <!-- PRECIOS -->
+      <section class="tab-panel" id="panel-precios">
+        <div class="section-title">Precios &amp; gráfico</div>
+        <div class="prices-bar">
+          <div class="price-item"><span class="price-label">Soja</span><span style="color:var(--soja)">U$S 350,0/tn</span></div>
+          <div class="price-item"><span class="price-label">Maíz</span><span style="color:var(--maiz)">U$S 200,0/tn</span></div>
+          <div class="price-item"><span class="price-label">Girasol</span><span style="color:var(--girasol)">U$S 400,0/tn</span></div>
+          <div class="price-item"><span class="price-label">Trigo</span><span style="color:var(--trigo)">U$S 230,0/tn</span></div>
+          <div class="price-date">BCR · 24/12/2026</div>
+        </div>
+        <div class="chart-box">
+          <svg viewBox="0 0 640 220" width="100%" height="220" preserveAspectRatio="none">
+            <g stroke="#2a3038" stroke-width="1">
+              <line x1="0" y1="20" x2="640" y2="20"/><line x1="0" y1="70" x2="640" y2="70"/>
+              <line x1="0" y1="120" x2="640" y2="120"/><line x1="0" y1="170" x2="640" y2="170"/>
+            </g>
+            <polyline points="0,150 90,140 180,130 270,110 360,95 450,80 540,60 640,50" fill="none" stroke="#f0c040" stroke-width="2.5"/>
+            <circle cx="640" cy="50" r="4" fill="#f0c040"/>
+            <polyline points="0,190 90,188 180,185 270,180 360,178 450,175 540,172 640,170" fill="none" stroke="#f97316" stroke-width="2.5"/>
+            <circle cx="640" cy="170" r="4" fill="#f97316"/>
+            <polyline points="0,60 90,55 180,45 270,48 360,40 450,35 540,30 640,25" fill="none" stroke="#a3e635" stroke-width="2.5"/>
+            <circle cx="640" cy="25" r="4" fill="#a3e635"/>
+            <polyline points="0,165 90,167 180,163 270,160 360,158 450,155 540,150 640,145" fill="none" stroke="#a8b4c0" stroke-width="2.5"/>
+            <circle cx="640" cy="145" r="4" fill="#a8b4c0"/>
+          </svg>
+          <div class="chart-legend">
+            <div class="legend-item"><span class="legend-dot" style="background:var(--soja)"></span>Soja</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--maiz)"></span>Maíz</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--girasol)"></span>Girasol</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--trigo)"></span>Trigo</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CALENDARIO -->
+      <section class="tab-panel" id="panel-calendario">
+        <div class="section-title">Calendario de plata</div>
+        <div class="cal-grid">
+          <div class="cal-month">
+            <div class="cal-month-head">Diciembre 2026</div>
+            <div class="cal-section">
+              <div class="cal-label in">Entradas</div>
+              <div class="cal-line"><span>Venta soja · Campo Norte</span><span class="amt">$ 1.450.000</span></div>
+            </div>
+            <div class="cal-section">
+              <div class="cal-label out">Salidas</div>
+              <div class="cal-line"><span>Pulverización aérea</span><span class="amt">$ 210.000</span></div>
+              <div class="cal-line"><span>Inmobiliario rural</span><span class="amt">$ 65.000</span></div>
+              <div class="cal-line"><span>Gasoil camioneta</span><span class="amt">$ 54.200</span></div>
+            </div>
+            <div class="cal-net"><span>Neto del mes</span><span class="pos">+ $ 1.120.800</span></div>
+          </div>
+
+          <div class="cal-month">
+            <div class="cal-month-head">Enero 2027</div>
+            <div class="cal-section">
+              <div class="cal-label in">Entradas</div>
+              <div class="cal-line"><span>Venta maíz · Campo Sur</span><span class="amt">$ 680.000</span></div>
+            </div>
+            <div class="cal-section">
+              <div class="cal-label out">Salidas</div>
+              <div class="cal-line"><span>Anticipo Ganancias</span><span class="amt">$ 240.000</span></div>
+              <div class="cal-line"><span>Semillas soja 26/27</span><span class="amt">$ 310.000</span></div>
+            </div>
+            <div class="cal-net"><span>Neto del mes</span><span class="pos">+ $ 130.000</span></div>
+          </div>
+
+          <div class="cal-month">
+            <div class="cal-month-head">Febrero 2027</div>
+            <div class="cal-section">
+              <div class="cal-label in">Entradas</div>
+              <div class="cal-empty">— sin ventas cargadas —</div>
+            </div>
+            <div class="cal-section">
+              <div class="cal-label out">Salidas</div>
+              <div class="cal-line"><span>Bienes Personales, cta. 2</span><span class="amt">$ 180.000</span></div>
+              <div class="cal-line"><span>Fertilizante de arranque</span><span class="amt">$ 260.000</span></div>
+            </div>
+            <div class="cal-net"><span>Neto del mes</span><span class="neg">− $ 440.000</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+</script>
+
+</body>
+</html>

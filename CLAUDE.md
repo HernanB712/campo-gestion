@@ -1,0 +1,100 @@
+# Campo · Gestión — Hoja de ruta v2
+
+Este archivo es el contexto de trabajo para Claude Code. Leelo completo antes de empezar.
+Usuario: Hernán (administra los números del campo de su mamá, que es la dueña). Hablamos en castellano rioplatense.
+
+## Punto de partida
+- Hoy existe una app de un solo archivo HTML (`campo_cereales_XX.html`, la versión más nueva está en esta carpeta).
+- Pestañas actuales: Stock (por cereal y acopio, valuado en USD MEP), Movimientos (Cosecha / Venta / Traslado), Precios & Gráfico (histórico hasta 5 años).
+- Cereales: Soja, Maíz, Girasol, Trigo. Acopios: Morel Vuliez, ATS, Cargill.
+- Precios: pizarra de la Bolsa de Comercio de Rosario (BCR), convertidos a dólar MEP (API de Ámbito, con tabla mensual de respaldo).
+- Librerías: Chart.js, SheetJS. Los datos hoy viven en localStorage del navegador.
+- Problema actual: Hernán baja a mano un Excel de BCR y lo importa. Quiere que eso se haga solo.
+
+## Reglas que no se negocian
+1. Todo cambio general aplica igual a los cuatro cereales. Olvidarse de uno (casi siempre Trigo) es el error más repetido.
+2. Nunca inventar datos. Los precios salen de fuentes reales (BCR). Si falta un dato, se deja vacío y se avisa.
+3. Diagnosticar la causa real, no poner parches.
+4. Validar el JavaScript antes de entregar (sintaxis, variables duplicadas). Un error rompe toda la app sin avisar.
+5. No meter grandes volúmenes de datos dentro del HTML: van en archivos aparte o en la base.
+6. Antes de cambios importantes, explicar qué se va a hacer y pedir aprobación. Hernán no es programador: explicar en simple.
+7. Mantener la estética actual (tema oscuro agrícola, ícono de espiga dorada). Hasta 0 costo fijo mensual.
+
+## Objetivo
+Pasar de "HTML en mi compu" a una app web instalable (PWA) que:
+- Se use cómoda en la compu (Hernán: trabajo, análisis, capturas para compartir).
+- Se instale en el celular como app, para Hernán y para su mamá.
+- Comparta los mismos datos entre ambos, actualizados.
+
+## Usuarios y permisos
+- **Hernán**: acceso total (stock, ventas, cotizaciones, gastos, configuración). También carga gastos desde su celu.
+- **Mamá**: puede cargar y corregir gastos, y ver todo lo demás. No puede tocar stock, ventas ni cotizaciones.
+- Cada registro guarda quién lo cargó y cuándo.
+
+## Módulos
+
+### 1. Cotizaciones automáticas
+- Tarea programada semanal (GitHub Actions, gratis) que baja la pizarra BCR de los cuatro cereales, convierte a USD MEP y guarda el resultado (archivo JSON en el repo o en la base).
+- La app lee esos datos al abrir. Se mantiene la importación manual de Excel como respaldo.
+- Si la fuente falla, la app muestra la fecha del último dato, no inventa nada.
+
+### 2. Stock y movimientos
+- Lo actual, migrado a la base compartida. Sumar un campo "campo de origen" a las cosechas.
+
+### 3. Gastos por campo (nuevo)
+- Son **dos campos propios**, en ubicaciones distintas. Se analizan por separado. (Nombres a definir por Hernán.)
+- Registro: fecha, campo, rubro, monto (ARS y/o USD, con conversión a MEP del día), descripción corta, foto de factura opcional, quién cargó.
+- Asignación a una campaña (ej. 2026/27) y, si aplica, a un cultivo.
+- Clasificación estándar de margen bruto agrícola:
+  - **Costos directos del cultivo**: semillas, fertilizantes, agroquímicos, labores (siembra, pulverización/fumigación, cosecha).
+  - **Gastos de comercialización**: flete, secada, acondicionamiento, comisiones y gastos de acopio.
+  - **Gastos de estructura del campo**: alambrados, tranqueras, limpieza, mantenimiento, impuestos (inmobiliario, etc.), honorarios, vehículos.
+  - **Mejoras / inversiones**: lo que dura varios años; se registra aparte para no distorsionar una sola campaña.
+- La lista de rubros debe poder editarse.
+
+### 4. Resultado por campo y costo de oportunidad
+- Por campo y por campaña: ingresos (ventas), menos costos directos, menos comercialización = margen bruto; menos estructura = resultado.
+- Al lado, comparar contra **lo que habría dado alquilarlo**: quintales de soja por hectárea × precio de soja × hectáreas. Es solo referencia, no un gasto.
+- Comparación de gastos por rubro entre años.
+- **Datos pendientes que trae Hernán**: hectáreas de cada campo y quintales de soja por hectárea que se pagan en la zona.
+
+### 5. Calendario de plata
+- Vista mes a mes: arriba lo que entra (ventas de cosecha), abajo lo que sale (insumos, labores, anticipos de Ganancias, Bienes Personales, inmobiliario y otros vencimientos).
+- Objetivo: anticipar necesidades de efectivo y decidir cuándo vender cereal.
+- Los vencimientos los carga Hernán (o se confirman con el contador). La app no calcula impuestos ni reemplaza al contador: ordena la información para hacerle mejores preguntas.
+
+### 6. Carga inteligente (IA)
+- Desde el celu: foto de la factura y/o dictado por voz (ej. "gasoil para la camioneta, campo de arriba").
+- La IA (API de Anthropic, pago por uso con tope de gasto) lee monto, fecha, proveedor y sugiere rubro y campo.
+- **La IA no corrige sola: avisa.** Ej.: "la factura dice 150.000 y cargaste 15.000, ¿cuál es?" o "este gasto es el triple de lo habitual, ¿está bien?". El usuario confirma con un toque.
+- La clave de API nunca va en el código del navegador: se usa desde una función del servidor (por ejemplo, Edge Function de Supabase).
+- Las fotos se comprimen antes de subir (~200 KB).
+
+## Diseño
+- **Celular (pensado para la mamá)**: al abrir, un botón grande "Cargar gasto" y abajo 3–4 números: gastado este mes, stock actual, próximo vencimiento. Letra grande, pocos toques. Si le cuesta, lo abandona.
+- **Compu**: tablero amplio. Arriba, los dos campos lado a lado con su resultado y la comparación contra alquiler. Debajo, pestañas: Gastos, Stock, Precios, Calendario.
+- **Vista resumen** limpia para mostrarle a la mamá cómo vienen las cosas.
+
+## Infraestructura (todo en planes gratuitos)
+- Código y publicación: GitHub (repositorio + GitHub Pages) y GitHub Actions para la tarea semanal.
+- Base de datos, usuarios y fotos: Supabase (o Firebase), plan gratis. Permisos por usuario con reglas en la base (Row Level Security).
+- IA: cuenta en la plataforma de Anthropic (console), saldo prepago con tope.
+
+## Orden de trabajo
+1. **Boceto visual** de la app nueva (celu y compu), sin programar la lógica. Hernán lo revisa y se lo muestra a su mamá.
+2. **Cotizaciones automáticas** semanales (el mayor ahorro de trabajo manual).
+3. **Publicar la app** (GitHub Pages, instalable en celu) y migrar los datos actuales de localStorage a la base compartida, sin perder nada.
+4. **Usuarios y permisos** (Hernán total, mamá gastos).
+5. **Módulo de gastos** por campo, con rubros y fotos.
+6. **Resultado por campo** + comparación contra alquiler + comparación entre años.
+7. **Calendario de plata** y vencimientos.
+8. **Carga con IA** (foto + voz + avisos de posibles errores).
+
+En cada paso: mostrar el resultado, probarlo, y recién ahí pasar al siguiente. Al cerrar cada sesión, actualizar este archivo con el estado y lo que queda pendiente.
+
+## Estado
+- [x] Paso 1 — listo. Boceto visual aprobado por Hernán (`boceto_celular.html` y `boceto_compu.html`, publicados también como Artifacts). Mantienen la estética oscura, tipografías y espiga dorada de la app actual.
+- [ ] Paso 2 — en curso. Cotizaciones automáticas semanales.
+  - Investigado: la pizarra de la BCR (`cac.bcr.com.ar/es/precios-de-pizarra/consultas`) se puede leer con una URL simple por cereal, sin bajar Excel a mano: `?product=<id>&type=pizarra&date_start=YYYY-MM-DD&date_end=YYYY-MM-DD&period=day&op=Filtrar`. IDs de producto confirmados: Soja=13, Trigo=8, Maíz=3, Girasol=9. Cuando no hay cotización ese día, la BCR devuelve "S/C" (hay que dejarlo vacío, no inventar).
+  - El dólar MEP ya se puede seguir pidiendo igual que hace hoy el HTML: `mercados.ambito.com/dolar/mep/historico-general/<desde>/<hasta>`.
+  - Pendiente: cuenta de GitHub de Hernán (para repo + Actions + Pages gratis) y nombre del repositorio.

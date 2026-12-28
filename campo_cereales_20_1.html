@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campo · Gestión de Cereales</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cg fill='%23d4a017'%3E%3C!-- tallo --%3E%3Crect x='15' y='8' width='2' height='18' rx='1'/%3E%3C!-- granos izquierda --%3E%3Cellipse cx='11' cy='12' rx='3.5' ry='2' transform='rotate(-30 11 12)'/%3E%3Cellipse cx='11' cy='17' rx='3.5' ry='2' transform='rotate(-30 11 17)'/%3E%3C!-- granos derecha --%3E%3Cellipse cx='21' cy='12' rx='3.5' ry='2' transform='rotate(30 21 12)'/%3E%3Cellipse cx='21' cy='17' rx='3.5' ry='2' transform='rotate(30 21 17)'/%3E%3C!-- punta --%3E%3Cellipse cx='16' cy='8' rx='2' ry='3' fill='%23d4a017'/%3E%3C/g%3E%3C/svg%3E">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --soja: #f0c040;
+    --maiz: #f97316;
+    --girasol: #a3e635;
+    --accent: #58a6ff;
+    --danger: #f85149;
+    --success: #3fb950;
+    --gold: #d4a017;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .logo span { color: var(--gold); }
+  nav { display: flex; gap: 0.25rem; }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s;
+    letter-spacing: 0.3px;
+  }
+  nav button:hover { color: var(--text); background: var(--surface2); }
+  nav button.active { color: var(--text); background: var(--surface2); }
+
+  /* PRICES BAR */
+  .prices-bar {
+    background: #0a0e13;
+    border-bottom: 1px solid var(--border);
+    padding: 0.6rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82rem;
+    flex-wrap: wrap;
+  }
+  .price-item { display: flex; align-items: center; gap: 0.5rem; }
+  .price-label { color: var(--muted); }
+  .price-value { font-weight: 500; }
+  .price-value.soja { color: var(--soja); }
+  .price-value.maiz { color: var(--maiz); }
+  .price-value.girasol { color: var(--girasol); }
+  .price-date { color: var(--muted); font-size: 0.75rem; margin-left: auto; }
+  .btn-refresh {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-refresh:hover { background: var(--accent); color: #000; }
+  .btn-refresh:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* MAIN */
+  main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+    color: var(--text);
+  }
+  .section-title small {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--muted);
+    margin-left: 0.75rem;
+  }
+
+  /* STOCK CARDS */
+  .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+  .cereal-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .cereal-card-header {
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cereal-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .cereal-total {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 500;
+  }
+  .cereal-usd {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: right;
+  }
+  .card-soja { border-top: 3px solid var(--soja); }
+  .card-soja .cereal-name { color: var(--soja); }
+  .card-maiz { border-top: 3px solid var(--maiz); }
+  .card-maiz .cereal-name { color: var(--maiz); }
+  .card-girasol { border-top: 3px solid var(--girasol); }
+  .card-girasol .cereal-name { color: var(--girasol); }
+  .card-trigo { border-top: 3px solid #a8b4c0; }
+  .card-trigo .cereal-name { color: #a8b4c0; }
+
+  .acopio-table { width: 100%; border-collapse: collapse; }
+  .acopio-table th, .acopio-table td {
+    padding: 0.5rem 1.25rem;
+    text-align: right;
+    font-size: 0.82rem;
+    font-family: 'IBM Plex Mono', monospace;
+    border-top: 1px solid var(--border);
+  }
+  .acopio-table th { color: var(--muted); font-weight: 500; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .acopio-table td:first-child, .acopio-table th:first-child { text-align: left; font-family: 'IBM Plex Sans', sans-serif; }
+  .acopio-table tr.subtotal td { background: var(--surface2); font-weight: 600; border-top: 1px solid var(--border); }
+
+  /* TOTAL BAR */
+  .total-bar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    gap: 3rem;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .total-item label { display: block; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.2rem; }
+  .total-item .val { font-family: 'IBM Plex Mono', monospace; font-size: 1.5rem; font-weight: 600; }
+  .total-item .val.green { color: var(--success); }
+
+  /* FORMS */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; align-items: end; }
+  .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .form-group label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 500; }
+  .form-group input, .form-group select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 0.9rem;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--accent); }
+  .form-group select option { background: var(--surface2); }
+
+  .btn {
+    padding: 0.6rem 1.5rem;
+    border-radius: 6px;
+    border: none;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #79c0ff; }
+  .btn-danger { background: var(--danger); color: #fff; font-size: 0.75rem; padding: 0.3rem 0.7rem; }
+  .btn-danger:hover { background: #ff7b72; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .card h3 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 1.25rem; font-weight: 600; }
+
+  /* TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .data-table th {
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td { padding: 0.7rem 0.9rem; border-bottom: 1px solid #1c2128; font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; }
+  .data-table td:first-child { font-family: 'IBM Plex Sans', sans-serif; }
+  .data-table tbody tr:hover { background: #1c2128; }
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .badge-cosecha { background: #1a3a1a; color: var(--success); }
+  .badge-venta { background: #3a1a1a; color: var(--danger); }
+  .badge-traslado { background: #1a2a3a; color: var(--accent); }
+  .badge-soja { background: #2a2200; color: var(--soja); }
+  .badge-maiz { background: #2a1500; color: var(--maiz); }
+  .badge-girasol { background: #1a2a00; color: var(--girasol); }
+  .badge-trigo { background: #1e2328; color: #a8b4c0; }
+
+  /* CHART */
+  .chart-controls { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; align-items: center; }
+  .chart-toggle {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.35rem 0.9rem;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 500;
+  }
+  .chart-toggle.on { color: #000; }
+  .chart-toggle.on.soja { background: var(--soja); border-color: var(--soja); }
+  .chart-toggle.on.maiz { background: var(--maiz); border-color: var(--maiz); }
+  .chart-toggle.on.girasol { background: var(--girasol); border-color: var(--girasol); }
+  .chart-toggle.on.stock { background: var(--accent); border-color: var(--accent); }
+  .chart-toggle.on.trigo  { background: #a8b4c0; border-color: #a8b4c0; color: #000; }
+  .chart-wrap { position: relative; height: 400px; }
+  canvas { border-radius: 8px; }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 3rem; color: var(--muted); font-size: 0.9rem; }
+
+  /* SPINNER */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid transparent; border-top-color: currentColor; border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 4px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+
+  @media (max-width: 600px) {
+    header { padding: 0 1rem; }
+    main { padding: 1rem; }
+    nav button span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🌾 Campo<span>.</span></div>
+  <nav>
+    <button class="active" onclick="showPage('stock', this)"><span>Stock</span></button>
+    <button onclick="showPage('movimientos', this)"><span>Movimientos</span></button>
+    <button onclick="showPage('precios', this)"><span>Precios & Gráfico</span></button>
+  </nav>
+</header>
+
+<div class="prices-bar" id="pricesBar">
+  <div class="price-item"><span class="price-label">SOJA</span><span class="price-value soja" id="pSoja">—</span></div>
+  <div class="price-item"><span class="price-label">MAÍZ</span><span class="price-value maiz" id="pMaiz">—</span></div>
+  <div class="price-item"><span class="price-label">GIRASOL</span><span class="price-value girasol" id="pGirasol">—</span></div>
+  <div class="price-item"><span class="price-label">TRIGO</span><span class="price-value" style="color:#a8b4c0" id="pTrigo">—</span></div>
+  <button class="btn-refresh" onclick="abrirCargaPrecios()">✎ Cargar precios del día</button>
+  <span class="price-date" id="priceDate">Fuente: BCR Rosario · USD MEP (Ambito)</span>
+</div>
+
+<!-- MODAL CARGA PRECIOS -->
+<div id="modalPrecios" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:2rem;width:380px;max-width:95vw;">
+    <div style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;margin-bottom:0.4rem;">Cargar precios del día</div>
+    <div style="font-size:0.82rem;color:var(--muted);margin-bottom:1.5rem;line-height:1.5;">
+      Pedile los precios actualizados a Claude y cargalos acá.<br>
+      <a id="linkClaude" href="https://claude.ai" target="_blank" style="color:var(--accent);text-decoration:none;font-weight:500;">→ Abrir Claude y pedir precios</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.8rem;">
+      <div class="form-group"><label>Fecha</label><input type="date" id="mFecha"></div>
+      <div class="form-group"><label style="color:var(--soja)">Soja USD/tn</label><input type="number" id="mSoja" placeholder="ej: 356.14" step="0.01"></div>
+      <div class="form-group"><label style="color:var(--maiz)">Maíz USD/tn</label><input type="number" id="mMaiz" placeholder="ej: 173.66" step="0.01"></div>
+      <div class="form-group"><label style="color:var(--girasol)">Girasol USD/tn</label><input type="number" id="mGirasol" placeholder="ej: 390.00" step="0.01"></div>
+    </div>
+    <div style="display:flex;gap:0.75rem;margin-top:1.5rem;">
+      <button class="btn btn-primary" style="flex:1" onclick="guardarPreciosModal()">✓ Guardar y aplicar</button>
+      <button class="btn" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)" onclick="cerrarModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ═══════ STOCK PAGE ═══════ -->
+  <div id="page-stock" class="page active">
+    <div class="section-title">Stock actual <small>por cereal y acopio</small></div>
+
+    <div class="total-bar" id="totalBar">
+      <div class="total-item"><label>Total stock</label><div class="val" id="totalTn">0 tn</div></div>
+      <div class="total-item"><label>Valor estimado (USD)</label><div class="val green" id="totalUsd">USD 0</div></div>
+      <div class="total-item" style="margin-left:auto">
+        <label>Precio referencia BCR</label>
+        <div style="font-size:0.75rem; color:var(--muted); font-family:'IBM Plex Mono',monospace" id="refPrices">—</div>
+      </div>
+    </div>
+
+    <div class="stock-grid" id="stockGrid"></div>
+
+    <div class="card">
+      <h3>Agregar movimiento rápido</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fecha</label>
+          <input type="date" id="qFecha">
+        </div>
+        <div class="form-group">
+          <label>Cereal</label>
+          <select id="qCereal">
+            <option value="Soja">Soja</option>
+            <option value="Maíz">Maíz</option>
+            <option value="Girasol">Girasol</option>
+            <option value="Trigo">Trigo</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tipo</label>
+          <select id="qTipo">
+            <option value="Cosecha">Cosecha (ingreso)</option>
+            <option value="Venta">Venta (egreso)</option>
+            <option value="Traslado">Traslado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Acopio</label>
+          <select id="qAcopio">
+            <option>Morel Vuliez</option>
+            <option>ATS</option>
+            <option>Cargill</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Cantidad (tn)</label>
+          <input type="number" id="qCantidad" placeholder="0.00" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Precio USD/tn</label>
+          <input type="number" id="qPrecio" placeholder="0.00" min="0" step="0.01">
+        </div>
+        <div class="form-group" style="align-self:end">
+          <button class="btn btn-primary" onclick="agregarMovimiento()">+ Registrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ MOVIMIENTOS PAGE ═══════ -->
+  <div id="page-movimientos" class="page">
+    <div class="section-title">Movimientos <small>historial completo</small></div>
+
+
+    <div class="card">
+      <table class="data-table" id="movTable">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Cereal</th>
+            <th>Tipo</th>
+            <th>Acopio</th>
+            <th>Cantidad (tn)</th>
+            <th>USD/tn</th>
+            <th>Total USD</th>
+            <th>Obs.</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="movBody"></tbody>
+      </table>
+      <div class="empty" id="movEmpty" style="display:none">No hay movimientos registrados aún.</div>
+    </div>
+  </div>
+
+  <!-- ═══════ PRECIOS PAGE ═══════ -->
+  <div id="page-precios" class="page">
+    <div class="section-title">Precios históricos & Stock <small>BCR Rosario</small></div>
+
+    <div class="card">
+      <h3>Importar Excel de la BCR</h3>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:1rem;line-height:1.5;">
+        Descargá el Excel desde <a href="https://www.cac.bcr.com.ar/es/precios-de-pizarra/consultas" target="_blank" style="color:var(--accent)">cac.bcr.com.ar/es/precios-de-pizarra/consultas</a>,
+        seleccioná el cereal y el período, y subilo acá. Se convierte automáticamente a <strong>USD MEP</strong> usando la cotización histórica del dólar bolsa.
+      </p>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:0.5rem;">
+        <div class="form-group">
+          <label>Cereal del archivo</label>
+          <select id="importCereal">
+            <option value="Soja">Soja</option>
+            <option value="Maíz">Maíz</option>
+            <option value="Girasol" selected>Girasol</option>
+            <option value="Trigo">Trigo</option>
+          </select>
+        </div>
+        <div class="form-group" style="align-self:end">
+          <input type="file" id="importFile" accept=".xlsx" style="display:none" onchange="importarExcel()">
+          <button class="btn btn-primary" onclick="document.getElementById('importFile').click()">📂 Seleccionar Excel BCR</button>
+        </div>
+        <div id="importStatus" style="font-size:0.82rem;color:var(--muted);align-self:center"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Agregar precio histórico manual</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Fecha</label><input type="date" id="hFecha"></div>
+        <div class="form-group"><label>Soja USD/tn</label><input type="number" id="hSoja" placeholder="—" step="0.01"></div>
+        <div class="form-group"><label>Maíz USD/tn</label><input type="number" id="hMaiz" placeholder="—" step="0.01"></div>
+        <div class="form-group"><label>Girasol USD/tn</label><input type="number" id="hGirasol" placeholder="—" step="0.01"></div>
+        <div class="form-group" style="align-self:end"><button class="btn btn-primary" onclick="agregarPrecioHistorico()">+ Guardar</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Gráfico combinado — precio · stock</h3>
+      <div class="chart-controls">
+        <button class="chart-toggle on soja"    id="tog-soja"    onclick="toggleCereal('soja')">● Soja</button>
+        <button class="chart-toggle on maiz"    id="tog-maiz"    onclick="toggleCereal('maiz')">● Maíz</button>
+        <button class="chart-toggle on girasol" id="tog-girasol" onclick="toggleCereal('girasol')">● Girasol</button>
+        <button class="chart-toggle on trigo"   id="tog-trigo"   onclick="toggleCereal('trigo')">● Trigo</button>
+        <button class="chart-toggle on stock"   id="tog-stock"   onclick="toggleStock(this)">◆ Stock</button>
+        <div style="margin-left:auto;display:flex;gap:0.4rem;">
+          <button class="chart-toggle on stock" id="per-3m" onclick="setPeriodo('3m')">3M</button>
+          <button class="chart-toggle on stock" id="per-6m" onclick="setPeriodo('6m')">6M</button>
+          <button class="chart-toggle on stock" id="per-1a" onclick="setPeriodo('1a')">1A</button>
+          <button class="chart-toggle on stock" id="per-2a" onclick="setPeriodo('2a')">2A</button>
+          <button class="chart-toggle" id="per-5a" onclick="setPeriodo('5a')">5A</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h3>Tabla de precios registrados</h3>
+      <table class="data-table">
+        <thead>
+          <tr><th>Fecha</th><th>Soja USD/tn</th><th>Maíz USD/tn</th><th>Girasol USD/tn</th><th>Fuente</th><th></th></tr>
+        </thead>
+        <tbody id="preciosBody"></tbody>
+      </table>
+      <div class="empty" id="preciosEmpty">Cargá precios históricos o usá el botón "Actualizar precios" arriba.</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ──────────────────────────────────────────
+// STATE
+// ──────────────────────────────────────────
+const CEREALES = ['Soja', 'Maíz', 'Girasol', 'Trigo'];
+const ACOPIOS  = ['Morel Vuliez', 'ATS', 'Cargill'];
+const KEY_MOV   = 'campo_movimientos';
+const KEY_HIST  = 'campo_historico';
+const KEY_PREC  = 'campo_precios_hoy';
+
+let livePrices = { Soja: null, Maíz: null, Girasol: null, Trigo: null, fecha: null };
+let mainChart = null;
+
+// cerealActivo: qué cereales están prendidos (precio + stock si stock está on)
+const cerealActivo = { soja: true, maiz: true, girasol: true, trigo: true };
+let stockActivo = true;
+
+function loadMovimientos() { try { return JSON.parse(localStorage.getItem(KEY_MOV) || '[]'); } catch { return []; } }
+function saveMovimientos(d) { localStorage.setItem(KEY_MOV, JSON.stringify(d)); }
+function loadHistorico()   { try { return JSON.parse(localStorage.getItem(KEY_HIST) || '[]'); } catch { return []; } }
+function saveHistorico(d)  { localStorage.setItem(KEY_HIST, JSON.stringify(d)); }
+
+// ──────────────────────────────────────────
+// NAVIGATION
+// ──────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'stock')     renderStock();
+  if (name === 'movimientos') renderMovimientos();
+  if (name === 'precios')   renderPrecios();
+}
+
+// ──────────────────────────────────────────
+// CARGA DE PRECIOS — modal manual
+// ──────────────────────────────────────────
+function abrirCargaPrecios() {
+  const modal = document.getElementById('modalPrecios');
+  modal.style.display = 'flex';
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('mFecha').value = today;
+  const hist = loadHistorico();
+  if (hist.length) {
+    const last = hist[hist.length - 1];
+    if (last.Soja)     document.getElementById('mSoja').value    = last.Soja;
+    if (last['Maíz'])  document.getElementById('mMaiz').value    = last['Maíz'];
+    if (last.Girasol)  document.getElementById('mGirasol').value = last.Girasol;
+  }
+}
+
+function cerrarModal() {
+  document.getElementById('modalPrecios').style.display = 'none';
+}
+
+function guardarPreciosModal() {
+  const fecha   = document.getElementById('mFecha').value;
+  const soja    = parseFloat(document.getElementById('mSoja').value)    || null;
+  const maiz    = parseFloat(document.getElementById('mMaiz').value)    || null;
+  const girasol = parseFloat(document.getElementById('mGirasol').value) || null;
+  if (!fecha) { alert('Ingresá la fecha.'); return; }
+  if (!soja && !maiz && !girasol) { alert('Ingresá al menos un precio.'); return; }
+
+  livePrices.Soja    = soja;
+  livePrices['Maíz'] = maiz;
+  livePrices.Girasol = girasol;
+  const p = fecha.split('-');
+  livePrices.fecha = p[2] + '/' + p[1] + '/' + p[0];
+  updatePricesBar();
+
+  const hist = loadHistorico();
+  const idx = hist.findIndex(h => h.fecha === fecha);
+  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, fuente: 'BCR' };
+  if (idx >= 0) hist[idx] = entry; else hist.push(entry);
+  hist.sort((a,b) => a.fecha.localeCompare(b.fecha));
+  saveHistorico(hist);
+
+  cerrarModal();
+  renderStock();
+  renderPrecios();
+}
+
+
+function updatePricesBar() {
+  const fmt = v => v != null ? `USD ${v.toFixed(2)}/tn` : '—';
+  document.getElementById('pSoja').textContent    = fmt(livePrices.Soja);
+  document.getElementById('pMaiz').textContent    = fmt(livePrices['Maíz']);
+  document.getElementById('pGirasol').textContent = fmt(livePrices.Girasol);
+  document.getElementById('pTrigo').textContent   = fmt(livePrices.Trigo);
+  if (livePrices.fecha) {
+    document.getElementById('priceDate').textContent = `Pizarra Rosario · ${livePrices.fecha}`;
+  }
+  document.getElementById('refPrices').textContent =
+    `Soja ${fmt(livePrices.Soja)} · Maíz ${fmt(livePrices['Maíz'])} · Girasol ${fmt(livePrices.Girasol)} · Trigo ${fmt(livePrices.Trigo)}`;
+}
+
+// ──────────────────────────────────────────
+// COMPUTE STOCK
+// ──────────────────────────────────────────
+function computeStock() {
+  const movs = loadMovimientos();
+  const stock = {};
+  CEREALES.forEach(c => {
+    stock[c] = {};
+    ACOPIOS.forEach(a => stock[c][a] = 0);
+  });
+  movs.forEach(m => {
+    if (!stock[m.cereal]) return;
+    const acopio = m.acopio || ACOPIOS[0];
+    if (m.tipo === 'Cosecha') stock[m.cereal][acopio] = (stock[m.cereal][acopio] || 0) + m.cantidad;
+    else if (m.tipo === 'Venta') stock[m.cereal][acopio] = (stock[m.cereal][acopio] || 0) - m.cantidad;
+  });
+  return stock;
+}
+
+// ──────────────────────────────────────────
+// RENDER STOCK
+// ──────────────────────────────────────────
+function renderStock() {
+  const stock = computeStock();
+  const grid = document.getElementById('stockGrid');
+  const colorMap = { 'Soja': 'soja', 'Maíz': 'maiz', 'Girasol': 'girasol', 'Trigo': 'trigo' };
+  grid.innerHTML = '';
+
+  let totalTn = 0, totalUsd = 0;
+  CEREALES.forEach(cereal => {
+    const cls = colorMap[cereal];
+    const price = livePrices[cereal];
+    let cerealTotal = 0;
+    ACOPIOS.forEach(a => cerealTotal += Math.max(0, stock[cereal][a] || 0));
+    totalTn += cerealTotal;
+    if (price) totalUsd += cerealTotal * price;
+
+    const rows = ACOPIOS.map(a => {
+      const tn = Math.max(0, stock[cereal][a] || 0);
+      const usd = price ? tn * price : null;
+      return `<tr>
+        <td>${a}</td>
+        <td>${tn.toFixed(2)}</td>
+        <td>${usd != null ? 'USD ' + Math.round(usd).toLocaleString('es') : '—'}</td>
+      </tr>`;
+    }).join('');
+
+    grid.innerHTML += `
+    <div class="cereal-card card-${cls}">
+      <div class="cereal-card-header">
+        <div>
+          <div class="cereal-name">${cereal}</div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px">${price ? `BCR: USD ${price.toFixed(2)}/tn` : 'Sin precio'}</div>
+        </div>
+        <div>
+          <div class="cereal-total">${cerealTotal.toFixed(1)} tn</div>
+          <div class="cereal-usd">${price ? 'USD ' + Math.round(cerealTotal * price).toLocaleString('es') : '—'}</div>
+        </div>
+      </div>
+      <table class="acopio-table">
+        <thead><tr><th>Acopio</th><th>Stock (tn)</th><th>Valor USD</th></tr></thead>
+        <tbody>
+          ${rows}
+          <tr class="subtotal"><td>TOTAL</td><td>${cerealTotal.toFixed(2)}</td><td>${price ? 'USD ' + Math.round(cerealTotal*price).toLocaleString('es') : '—'}</td></tr>
+        </tbody>
+      </table>
+    </div>`;
+  });
+
+  document.getElementById('totalTn').textContent  = totalTn.toFixed(2) + ' tn';
+  document.getElementById('totalUsd').textContent = 'USD ' + Math.round(totalUsd).toLocaleString('es');
+
+  // fecha default
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('qFecha').value = today;
+}
+
+// ──────────────────────────────────────────
+// AGREGAR MOVIMIENTO
+// ──────────────────────────────────────────
+function agregarMovimiento() {
+  const fecha    = document.getElementById('qFecha').value;
+  const cereal   = document.getElementById('qCereal').value;
+  const tipo     = document.getElementById('qTipo').value;
+  const acopio   = document.getElementById('qAcopio').value;
+  const cantidad = parseFloat(document.getElementById('qCantidad').value);
+  const precio   = parseFloat(document.getElementById('qPrecio').value) || null;
+
+  if (!fecha || !cantidad || isNaN(cantidad) || cantidad <= 0) {
+    alert('Completá al menos fecha y cantidad.');
+    return;
+  }
+  const movs = loadMovimientos();
+  movs.push({ id: Date.now(), fecha, cereal, tipo, acopio, cantidad, precio, obs: '' });
+  movs.sort((a,b) => a.fecha.localeCompare(b.fecha));
+  saveMovimientos(movs);
+
+  document.getElementById('qCantidad').value = '';
+  document.getElementById('qPrecio').value   = '';
+  renderStock();
+}
+
+// ──────────────────────────────────────────
+// RENDER MOVIMIENTOS
+// ──────────────────────────────────────────
+function renderMovimientos() {
+  const movs = loadMovimientos().slice().reverse();
+  const body = document.getElementById('movBody');
+  const empty = document.getElementById('movEmpty');
+  body.innerHTML = '';
+  if (!movs.length) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  const colorMap = { 'Soja':'soja','Maíz':'maiz','Girasol':'girasol','Trigo':'trigo' };
+  movs.forEach(m => {
+    const total = m.precio ? (m.cantidad * m.precio).toFixed(2) : '—';
+    const tipoCls = m.tipo === 'Cosecha' ? 'cosecha' : m.tipo === 'Venta' ? 'venta' : 'traslado';
+    body.innerHTML += `<tr>
+      <td>${m.fecha}</td>
+      <td><span class="badge badge-${colorMap[m.cereal]}">${m.cereal}</span></td>
+      <td><span class="badge badge-${tipoCls}">${m.tipo}</span></td>
+      <td>${m.acopio}</td>
+      <td>${m.cantidad.toFixed(2)}</td>
+      <td>${m.precio ? m.precio.toFixed(2) : '—'}</td>
+      <td>${m.precio ? 'USD ' + Number(total).toLocaleString('es') : '—'}</td>
+      <td>${m.obs || ''}</td>
+      <td><button class="btn btn-danger" onclick="eliminarMov(${m.id})">✕</button></td>
+    </tr>`;
+  });
+}
+
+
+function eliminarMov(id) {
+  if (!confirm('¿Eliminar este movimiento?')) return;
+  saveMovimientos(loadMovimientos().filter(m => m.id !== id));
+  renderMovimientos();
+  renderStock();
+}
+
+// ──────────────────────────────────────────
+// AGREGAR PRECIO HISTÓRICO MANUAL
+// ──────────────────────────────────────────
+function agregarPrecioHistorico() {
+  const fecha   = document.getElementById('hFecha').value;
+  const soja    = parseFloat(document.getElementById('hSoja').value) || null;
+  const maiz    = parseFloat(document.getElementById('hMaiz').value) || null;
+  const girasol = parseFloat(document.getElementById('hGirasol').value) || null;
+  if (!fecha) { alert('Ingresá la fecha.'); return; }
+  const hist = loadHistorico();
+  const idx = hist.findIndex(h => h.fecha === fecha);
+  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, fuente: 'Manual' };
+  if (idx >= 0) hist[idx] = entry;
+  else hist.push(entry);
+  hist.sort((a,b) => a.fecha.localeCompare(b.fecha));
+  saveHistorico(hist);
+  ['hSoja','hMaiz','hGirasol'].forEach(id => document.getElementById(id).value = '');
+  renderPrecios();
+}
+
+// ──────────────────────────────────────────
+// RENDER PRECIOS & CHART
+// ──────────────────────────────────────────
+let periodoActual = '2a';
+
+function setPeriodo(p) {
+  periodoActual = p;
+  document.querySelectorAll('[id^="per-"]').forEach(b => b.classList.remove('on', 'stock'));
+  const btn = document.getElementById('per-' + p);
+  if (btn) { btn.classList.add('on', 'stock'); }
+  buildChartFromHist();
+}
+
+function filtrarPorPeriodo(hist) {
+  if (!hist.length) return hist;
+  const hoy = new Date();
+  const meses = { '3m': 3, '6m': 6, '1a': 12, '2a': 24, '5a': 60 };
+  const m = meses[periodoActual] || 24;
+  const desde = new Date(hoy);
+  desde.setMonth(desde.getMonth() - m);
+  const desdeStr = desde.toISOString().split('T')[0];
+  return hist.filter(h => h.fecha >= desdeStr);
+}
+
+// Reducir puntos para no sobrecargar el canvas: máx 300 puntos
+function downsample(arr, maxPts) {
+  if (arr.length <= maxPts) return arr;
+  const step = arr.length / maxPts;
+  const out = [];
+  for (let i = 0; i < maxPts; i++) {
+    out.push(arr[Math.round(i * step)]);
+  }
+  return out;
+}
+
+function buildChartFromHist() {
+  const hist = loadHistorico();
+  if (!hist.length) { buildChart([], [], [], [], {valores:[],radios:[]}, {valores:[],radios:[]}, {valores:[],radios:[]}, {valores:[],radios:[]}); return; }
+
+  const filtered = filtrarPorPeriodo(hist);
+  const sampled  = downsample(filtered, 300);
+
+  const movs = loadMovimientos();
+  const TODOS_CEREALES = ['Soja', 'Maíz', 'Girasol', 'Trigo'];
+
+  // Ventas por cereal y fecha
+  const ventasByCereal = {};
+  TODOS_CEREALES.forEach(c => ventasByCereal[c] = {});
+  movs.filter(m => m.tipo === 'Venta').forEach(m => {
+    const c = m.cereal;
+    if (!ventasByCereal[c]) ventasByCereal[c] = {};
+    ventasByCereal[c][m.fecha] = (ventasByCereal[c][m.fecha] || 0) + m.cantidad;
+  });
+
+  // Stock acumulado POR CEREAL (O(n))
+  const movsSorted = [...movs].sort((a,b) => a.fecha.localeCompare(b.fecha));
+  const stockAcumByCereal = {};
+  TODOS_CEREALES.forEach(c => stockAcumByCereal[c] = 0);
+  const stockMapByCereal = {};
+  TODOS_CEREALES.forEach(c => stockMapByCereal[c] = {});
+
+  for (const mov of movsSorted) {
+    const c = mov.cereal;
+    if (!stockAcumByCereal.hasOwnProperty(c)) stockAcumByCereal[c] = 0;
+    if (mov.tipo === 'Cosecha') stockAcumByCereal[c] += mov.cantidad;
+    else if (mov.tipo === 'Venta') stockAcumByCereal[c] -= mov.cantidad;
+    if (!stockMapByCereal[c]) stockMapByCereal[c] = {};
+    stockMapByCereal[c][mov.fecha] = Math.max(0, stockAcumByCereal[c]);
+  }
+
+  // Propagar fill-forward por cereal — comparación por rango, no igualdad exacta
+  const allFechas = hist.map(h => h.fecha).sort();
+  const stockPorCereal = {};
+  TODOS_CEREALES.forEach(c => {
+    let last = 0;
+    stockPorCereal[c] = {};
+    // Ordenar las fechas de movimientos de este cereal
+    const movFechas = Object.keys(stockMapByCereal[c]).sort();
+    let mIdx = 0;
+    for (const f of allFechas) {
+      // Aplicar todos los movimientos cuya fecha <= f
+      while (mIdx < movFechas.length && movFechas[mIdx] <= f) {
+        last = stockMapByCereal[c][movFechas[mIdx]];
+        mIdx++;
+      }
+      stockPorCereal[c][f] = last;
+    }
+  });
+
+  // Fechas de eventos por cereal (donde el stock cambia) — para marcar solo esos puntos
+  const eventosFechas = { Soja: new Set(), 'Maíz': new Set(), Girasol: new Set(), Trigo: new Set() };
+  movsSorted.forEach(m => {
+    if ((m.tipo === 'Cosecha' || m.tipo === 'Venta') && eventosFechas[m.cereal]) {
+      // Buscar la fecha más cercana en el historial (igual o posterior al movimiento)
+      const fechaMov = m.fecha;
+      const fechaHist = allFechas.find(f => f >= fechaMov) || allFechas[allFechas.length - 1];
+      eventosFechas[m.cereal].add(fechaHist);
+    }
+  });
+
+  // Primera cosecha por cereal
+  const primerMov = {};
+  TODOS_CEREALES.forEach(c => {
+    const primer = movsSorted.find(m => m.cereal === c && m.tipo === 'Cosecha');
+    if (primer) primerMov[c] = primer.fecha;
+  });
+
+  const labels   = sampled.map(h => h.fecha);
+  const dSoja    = sampled.map(h => h.Soja    ?? null);
+  const dMaiz    = sampled.map(h => h['Maíz'] ?? null);
+  const dGirasol = sampled.map(h => h.Girasol ?? null);
+  const dTrigo   = sampled.map(h => h.Trigo   ?? null);
+
+  // Stock por cereal — línea limpia con punto 0 forzado justo antes del primer valor real
+  const mkStock = (cereal, data) => {
+    const primeraFecha = primerMov[cereal];
+    const valores = sampled.map(h => data[h.fecha] > 0 ? data[h.fecha] : null);
+
+    if (primeraFecha) {
+      // Encontrar el primer índice en sampled que tiene stock > 0
+      const primerIdx = valores.findIndex(v => v !== null);
+      if (primerIdx > 0) {
+        // Poner 0 en el punto inmediatamente anterior — genera la línea vertical
+        valores[primerIdx - 1] = 0;
+      } else if (primerIdx === 0) {
+        // El stock arranca desde el primer punto visible — no hay punto anterior, no se puede hacer vertical
+        // Se deja como está
+      }
+    }
+    return { valores };
+  };
+
+  const sSoja    = mkStock('Soja',    stockPorCereal['Soja']);
+  const sMaiz    = mkStock('Maíz',    stockPorCereal['Maíz']);
+  const sGirasol = mkStock('Girasol', stockPorCereal['Girasol']);
+  const sTrigo   = mkStock('Trigo',   stockPorCereal['Trigo']);
+
+  buildChart(labels, dSoja, dMaiz, dGirasol, dTrigo, sSoja, sMaiz, sGirasol, sTrigo);
+}
+
+function renderPrecios() {
+  const hist = loadHistorico();
+  const body  = document.getElementById('preciosBody');
+  const empty = document.getElementById('preciosEmpty');
+
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('hFecha').value = today;
+
+  if (!hist.length) {
+    empty.style.display = 'block';
+    body.innerHTML = '';
+    buildChart([], [], [], [], {valores:[],radios:[]}, {valores:[],radios:[]}, {valores:[],radios:[]}, {valores:[],radios:[]});
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Tabla: mostrar solo los últimos 60 registros para no trabar el DOM
+  const recientes = [...hist].reverse().slice(0, 60);
+  const rows = recientes.map(h => `<tr>
+    <td>${h.fecha}</td>
+    <td style="color:var(--soja)">${h.Soja != null ? h.Soja.toFixed(2) : '—'}</td>
+    <td style="color:var(--maiz)">${h['Maíz'] != null ? h['Maíz'].toFixed(2) : '—'}</td>
+    <td style="color:var(--girasol)">${h.Girasol != null ? h.Girasol.toFixed(2) : '—'}</td>
+    <td style="color:var(--muted);font-size:0.75rem">${h.fuente || '—'}</td>
+    <td><button class="btn btn-danger" onclick="eliminarPrecio('${h.fecha}')">✕</button></td>
+  </tr>`).join('');
+  body.innerHTML = rows;
+  if (hist.length > 60) {
+    body.innerHTML += `<tr><td colspan="6" style="text-align:center;color:var(--muted);font-size:0.8rem;padding:0.75rem">
+      Mostrando los últimos 60 de ${hist.length} registros</td></tr>`;
+  }
+
+  buildChartFromHist();
+}
+
+function eliminarPrecio(fecha) {
+  if (!confirm(`¿Eliminar precio del ${fecha}?`)) return;
+  saveHistorico(loadHistorico().filter(h => h.fecha !== fecha));
+  renderPrecios();
+}
+
+function buildChart(labels, soja, maiz, girasol, trigo, stockSoja, stockMaiz, stockGirasol, stockTrigo) {
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (mainChart) mainChart.destroy();
+
+  const hasData = labels.length > 0;
+
+  mainChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hasData ? labels : ['Sin datos'],
+      datasets: [
+        {
+          id: 'soja-precio',
+          label: 'Soja (USD/tn)',
+          data: soja,
+          borderColor: '#f0c040', backgroundColor: 'rgba(240,192,64,0.08)',
+          borderWidth: 2, pointRadius: 3, tension: 0.3,
+          yAxisID: 'yPrecio',
+          hidden: !cerealActivo.soja
+        },
+        {
+          id: 'maiz-precio',
+          label: 'Maíz (USD/tn)',
+          data: maiz,
+          borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.08)',
+          borderWidth: 2, pointRadius: 3, tension: 0.3,
+          yAxisID: 'yPrecio',
+          hidden: !cerealActivo.maiz
+        },
+        {
+          id: 'girasol-precio',
+          label: 'Girasol (USD/tn)',
+          data: girasol,
+          borderColor: '#a3e635', backgroundColor: 'rgba(163,230,53,0.08)',
+          borderWidth: 2, pointRadius: 3, tension: 0.3,
+          yAxisID: 'yPrecio',
+          hidden: !cerealActivo.girasol
+        },
+        {
+          id: 'trigo-precio',
+          label: 'Trigo (USD/tn)',
+          data: trigo,
+          borderColor: '#a8b4c0', backgroundColor: 'rgba(168,180,192,0.08)',
+          borderWidth: 2, pointRadius: 3, tension: 0.3,
+          yAxisID: 'yPrecio',
+          hidden: !cerealActivo.trigo
+        },
+        {
+          id: 'stock-soja',
+          label: 'Stock Soja (tn)',
+          data: stockSoja.valores,
+          borderColor: '#f0c040', backgroundColor: 'rgba(240,192,64,0.8)',
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 6,
+          tension: 0, borderDash: [5,3], fill: false,
+          yAxisID: 'yStock',
+          hidden: !(cerealActivo.soja && stockActivo)
+        },
+        {
+          id: 'stock-maiz',
+          label: 'Stock Maíz (tn)',
+          data: stockMaiz.valores,
+          borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.8)',
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 6,
+          tension: 0, borderDash: [5,3], fill: false,
+          yAxisID: 'yStock',
+          hidden: !(cerealActivo.maiz && stockActivo)
+        },
+        {
+          id: 'stock-girasol',
+          label: 'Stock Girasol (tn)',
+          data: stockGirasol.valores,
+          borderColor: '#a3e635', backgroundColor: 'rgba(163,230,53,0.8)',
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 6,
+          tension: 0, borderDash: [5,3], fill: false,
+          yAxisID: 'yStock',
+          hidden: !(cerealActivo.girasol && stockActivo)
+        },
+        {
+          id: 'stock-trigo',
+          label: 'Stock Trigo (tn)',
+          data: stockTrigo.valores,
+          borderColor: '#a8b4c0', backgroundColor: 'rgba(168,180,192,0.8)',
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 6,
+          tension: 0, borderDash: [5,3], fill: false,
+          yAxisID: 'yStock',
+          hidden: !(cerealActivo.trigo && stockActivo)
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#21262d',
+          borderColor: '#30363d',
+          borderWidth: 1,
+          titleColor: '#e6edf3',
+          bodyColor: '#8b949e',
+          padding: 12,
+          callbacks: {
+            label: ctx => {
+              if (ctx.raw == null) return null;
+              const suffix = ctx.dataset.yAxisID === 'yPrecio' ? ' USD/tn' : ' tn';
+              return `  ${ctx.dataset.label}: ${ctx.raw.toFixed(2)}${suffix}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#1c2128' },
+          ticks: { color: '#8b949e', font: { family: 'IBM Plex Mono', size: 10 }, maxTicksLimit: 12 }
+        },
+        yPrecio: {
+          type: 'linear', position: 'left',
+          grid: { color: '#1c2128' },
+          ticks: { color: '#8b949e', font: { family: 'IBM Plex Mono', size: 10 }, callback: v => 'USD MEP ' + v }
+        },
+        yStock: {
+          type: 'linear', position: 'right',
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#58a6ff', font: { family: 'IBM Plex Mono', size: 10 }, callback: v => v + ' tn' }
+        }
+      }
+    }
+  });
+}
+
+// Mapa cereal key → dataset IDs en el chart
+const CEREAL_MAP = {
+  soja:    { precio: 'soja-precio',    stock: 'stock-soja',    cls: 'soja' },
+  maiz:    { precio: 'maiz-precio',    stock: 'stock-maiz',    cls: 'maiz' },
+  girasol: { precio: 'girasol-precio', stock: 'stock-girasol', cls: 'girasol' },
+  trigo:   { precio: 'trigo-precio',   stock: 'stock-trigo',   cls: 'trigo' }
+};
+
+function toggleCereal(cereal) {
+  cerealActivo[cereal] = !cerealActivo[cereal];
+  const btn = document.getElementById('tog-' + cereal);
+  const info = CEREAL_MAP[cereal];
+  btn.classList.toggle('on', cerealActivo[cereal]);
+  if (cerealActivo[cereal]) btn.classList.add(info.cls);
+  else btn.classList.remove(info.cls);
+
+  if (!mainChart) return;
+  const act = cerealActivo[cereal];
+  const ds = id => mainChart.data.datasets.find(d => d.id === id);
+  const set = (id, visible) => { const d = ds(id); if (d) d.hidden = !visible; };
+
+  set(info.precio,               act);
+  set(info.stock,                act && stockActivo);
+  mainChart.update();
+}
+
+function toggleStock(btn) {
+  stockActivo = !stockActivo;
+  btn.classList.toggle('on', stockActivo);
+  if (stockActivo) btn.classList.add('stock'); else btn.classList.remove('stock');
+  if (!mainChart) return;
+  Object.keys(CEREAL_MAP).forEach(cereal => {
+    const ds = mainChart.data.datasets.find(d => d.id === CEREAL_MAP[cereal].stock);
+    if (ds) ds.hidden = !(cerealActivo[cereal] && stockActivo);
+  });
+  mainChart.update();
+}
+
+
+
+
+// ──────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  // Cerrar modal al hacer click afuera
+  document.getElementById('modalPrecios').addEventListener('click', function(e) {
+    if (e.target === this) cerrarModal();
+  });
+
+  // (datos reales BCR/MEP, 1 punto por mes — se reemplaza al importar Excel diario)
+  if (loadHistorico().length === 0) {
+    const raw = [{f:"2021-01-04",S:188.06,M:109.03,G:229.03},{f:"2021-02-01",S:194.59,M:118.11,G:271.62},{f:"2021-03-01",S:204.55,M:121.96,G:282.87},{f:"2021-04-05",S:206.28,M:126.97,G:304.68},{f:"2021-05-03",S:199.35,M:135.1,G:271.29},{f:"2021-06-01",S:198.47,M:124.69,G:260.98},{f:"2021-07-01",S:178.37,M:106.98,G:188.9},{f:"2021-08-02",S:185.06,M:104.31,G:202.59},{f:"2021-09-01",S:184.94,M:103.12,G:232.84},{f:"2021-10-01",S:176.15,M:101.15,G:239.84},{f:"2021-11-01",S:178.83,M:98.11,G:241.33},{f:"2021-12-01",S:176.26,M:104.85,G:228.79},{f:"2022-01-03",S:186.83,M:112.44,G:221.95},{f:"2022-02-01",S:205.28,M:121.01,G:253.14},{f:"2022-03-02",S:231.64,M:139.08,G:293.43},{f:"2022-04-01",S:227.87,M:136.19,G:312.97},{f:"2022-05-02",S:236.09,M:147.9,G:344.2},{f:"2022-06-01",S:208.17,M:132.5,G:345.33},{f:"2022-07-01",S:179.51,M:102.44,G:268.23},{f:"2022-08-01",S:178.6,M:105.76,G:241.58},{f:"2022-09-01",S:182.46,M:111.06,G:248.43},{f:"2022-10-03",S:170.69,M:122.52,G:210.24},{f:"2022-11-01",S:200.16,M:125.68,G:238.16},{f:"2022-12-01",S:255.56,M:123.27,G:226.38},{f:"2023-01-02",S:206.52,M:124.73,G:222.45},{f:"2023-02-01",S:224.27,M:130.92,G:206.33},{f:"2023-03-01",S:228.21,M:126.51,G:207.49},{f:"2023-04-03",S:213.27,M:123.96,G:164.19},{f:"2023-05-02",S:212.39,M:98.94,G:177.52},{f:"2023-06-01",S:183.67,M:100.35,G:163.27},{f:"2023-07-03",S:182.72,M:89.9,G:140.78},{f:"2023-08-01",S:180.18,M:108.11,G:207.21},{f:"2023-09-01",S:194.37,M:93.94,G:166.2},{f:"2023-10-02",S:186.78,M:82.76,G:135.63},{f:"2023-11-01",S:197.83,M:98.91,G:152.17},{f:"2023-12-01",S:212.87,M:104.95,G:158.42},{f:"2024-01-02",S:220.25,M:126.58,G:206.75},{f:"2024-02-01",S:216.73,M:126.45,G:235.4},{f:"2024-03-01",S:225.45,M:130.91,G:236.36},{f:"2024-04-03",S:224.07,M:133.06,G:217.59},{f:"2024-05-02",S:204.82,M:128.51,G:208.84},{f:"2024-06-03",S:215.91,M:119.7,G:212.12},{f:"2024-07-01",S:203.96,M:114.75,G:219.42},{f:"2024-08-01",S:211.11,M:112.44,G:233.33},{f:"2024-09-02",S:236.95,M:132.53,G:249.0},{f:"2024-10-01",S:265.15,M:151.52,G:265.99},{f:"2024-11-01",S:272.4,M:162.9,G:321.27},{f:"2024-12-02",S:270.52,M:167.91,G:354.48},{f:"2025-01-02",S:269.77,M:176.74,G:346.05},{f:"2025-02-03",S:291.67,M:206.48,G:340.74},{f:"2025-03-05",S:280.62,M:183.7,G:308.55},{f:"2025-04-01",S:272.73,M:181.82,G:278.35},{f:"2025-05-05",S:258.82,M:185.71,G:305.04},{f:"2025-06-02",S:262.3,M:168.03,G:336.07},{f:"2025-07-01",S:254.98,M:161.75,G:318.73},{f:"2025-08-01",S:303.91,M:188.44,G:370.51},{f:"2025-09-01",S:305.02,M:185.33,G:378.9},{f:"2025-10-01",S:376.43,M:189.2,G:354.84},{f:"2025-11-03",S:367.04,M:200.82,G:378.46},{f:"2025-12-01",S:371.75,M:201.63,G:375.37},{f:"2026-01-02",S:367.53,M:216.24,G:362.44},{f:"2026-02-02",S:346.1,M:195.14,G:392.89},{f:"2026-03-02",S:337.49,M:173.37,G:386.41}];
+    const pre = raw.map(d => ({fecha:d.f,Soja:d.S,"Maíz":d.M,Girasol:d.G,fuente:"BCR/MEP"}));
+    saveHistorico(pre);
+  }
+
+  // Pre-cargar precio de hoy en barra
+  const hist = loadHistorico();
+  if (hist.length) {
+    const last = hist[hist.length - 1];
+    livePrices.Soja    = last.Soja;
+    livePrices['Maíz'] = last['Maíz'];
+    livePrices.Girasol = last.Girasol;
+    livePrices.Trigo   = last.Trigo || null;
+    const p = last.fecha.split('-');
+    livePrices.fecha = p[2] + '/' + p[1] + '/' + p[0];
+    updatePricesBar();
+  }
+  renderStock();
+
+  // Try to load cached prices
+  try {
+    const cached = JSON.parse(localStorage.getItem(KEY_PREC) || '{}');
+    if (cached.Soja) { Object.assign(livePrices, cached); updatePricesBar(); renderStock(); }
+  } catch {}
+});
+
+// ──────────────────────────────────────────
+// IMPORTAR EXCEL BCR — Conversión ARS → USD MEP
+// ──────────────────────────────────────────
+const TC_MEP = {
+  "2021-01":155,"2021-02":148,"2021-03":143,"2021-04":145,"2021-05":155,"2021-06":163,
+  "2021-07":172,"2021-08":174,"2021-09":176,"2021-10":192,"2021-11":196,"2021-12":198,
+  "2022-01":205,"2022-02":207,"2022-03":213,"2022-04":202,"2022-05":207,"2022-06":240,
+  "2022-07":266,"2022-08":278,"2022-09":285,"2022-10":290,"2022-11":310,"2022-12":333,
+  "2023-01":368,"2023-02":379,"2023-03":390,"2023-04":422,"2023-05":476,"2023-06":490,
+  "2023-07":515,"2023-08":555,"2023-09":710,"2023-10":870,"2023-11":920,"2023-12":1010,
+  "2024-01":1185,"2024-02":1225,"2024-03":1100,"2024-04":1080,"2024-05":1245,"2024-06":1320,
+  "2024-07":1390,"2024-08":1350,"2024-09":1245,"2024-10":1188,"2024-11":1105,"2024-12":1072,
+  "2025-01":1075,"2025-02":1080,"2025-03":1135,"2025-04":1155,"2025-05":1190,"2025-06":1220,
+  "2025-07":1255,"2025-08":1280,"2025-09":1295,"2025-10":1315,"2025-11":1335,"2025-12":1345,
+  "2026-01":1355,"2026-02":1358,"2026-03":1363,"2026-04":1370
+};
+
+async function importarExcel() {
+  const file = document.getElementById('importFile').files[0];
+  const cereal = document.getElementById('importCereal').value;
+  const status = document.getElementById('importStatus');
+  if (!file) return;
+
+  status.textContent = '⏳ Leyendo archivo...';
+  status.style.color = 'var(--muted)';
+
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true });
+
+      // Extraer filas válidas primero
+      const filas = [];
+      rows.forEach(row => {
+        if (!row || !row[0]) return;
+        const val = row[0];
+        let fecha = null;
+
+        if (val instanceof Date) {
+          const y = val.getUTCFullYear();
+          const m = String(val.getUTCMonth() + 1).padStart(2, '0');
+          const d = String(val.getUTCDate()).padStart(2, '0');
+          fecha = y + '-' + m + '-' + d;
+        } else if (typeof val === 'string') {
+          if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(val)) {
+            fecha = val.substring(0, 10);
+          } else if (/^[0-9]{2}\/[0-9]{2}\/[0-9]{4}/.test(val)) {
+            const p = val.split('/');
+            fecha = p[2] + '-' + p[1] + '-' + p[0];
+          } else if (/^[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}/.test(val)) {
+            const p = val.split('/');
+            fecha = p[2] + '-' + p[0].padStart(2,'0') + '-' + p[1].padStart(2,'0');
+          }
+        } else if (typeof val === 'number' && val > 40000) {
+          const d = new Date((val - 25569) * 86400 * 1000);
+          fecha = d.getUTCFullYear() + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0');
+        }
+
+        if (!fecha || fecha < '2000-01-01') return;
+        const raw2 = row[2];
+        const precioArs = typeof raw2 === 'string' ? parseFloat(raw2.replace(',','.')) : parseFloat(raw2);
+        if (isNaN(precioArs) || precioArs <= 0) return;
+        filas.push({ fecha, precioArs });
+      });
+
+      if (!filas.length) { status.textContent = '✗ No se encontraron datos válidos'; status.style.color = 'var(--danger)'; return; }
+
+      // Pedir MEP diario a Ambito para el rango de fechas del archivo
+      const fechaMin = filas[0].fecha;
+      const fechaMax = filas[filas.length - 1].fecha;
+      const fmt = f => f.split('-').reverse().join('-'); // yyyy-mm-dd → dd-mm-yyyy
+
+      status.textContent = '⏳ Obteniendo MEP diario de Ambito...';
+
+      let mepMap = {}; // fecha → valor MEP
+
+      try {
+        const url = `https://mercados.ambito.com/dolar/mep/historico-general/${fmt(fechaMin)}/${fmt(fechaMax)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+
+        // Ambito devuelve array de arrays: [["dd/mm/yyyy", "compra", "venta"], ...]
+        // o con encabezado en primera fila
+        json.forEach(row => {
+          if (!Array.isArray(row) || !row[0]) return;
+          const partes = row[0].split('/');
+          if (partes.length !== 3) return;
+          const fecha = partes[2] + '-' + partes[1] + '-' + partes[0];
+          // Usar venta (índice 2), limpiar puntos de miles y coma decimal
+          const raw = String(row[2] || row[1]).replace(/\./g,'').replace(',','.');
+          const val = parseFloat(raw);
+          if (!isNaN(val) && val > 0) mepMap[fecha] = val;
+        });
+
+        const cantMep = Object.keys(mepMap).length;
+        if (cantMep === 0) throw new Error('Sin datos');
+        status.textContent = `⏳ MEP obtenido (${cantMep} días). Procesando...`;
+
+      } catch(err) {
+        // Fallback: usar TC_MEP mensual si Ambito falla
+        status.textContent = '⚠ Ambito no disponible, usando MEP mensual de referencia...';
+        filas.forEach(f => {
+          const mes = f.fecha.substring(0, 7);
+          mepMap[f.fecha] = TC_MEP[mes] || 1363;
+        });
+      }
+
+      // Función para obtener MEP de una fecha — si no hay dato exacto, usar el más cercano anterior
+      const getMep = (fecha) => {
+        if (mepMap[fecha]) return mepMap[fecha];
+        // Buscar el día hábil anterior más cercano
+        const sorted = Object.keys(mepMap).sort();
+        let best = null;
+        for (const f of sorted) {
+          if (f <= fecha) best = mepMap[f];
+          else break;
+        }
+        // Si no hay anterior, tomar el siguiente
+        if (!best) best = mepMap[sorted[0]];
+        return best || TC_MEP[fecha.substring(0,7)] || 1363;
+      };
+
+      // Construir historial
+      const hist = loadHistorico();
+      const histMap = {};
+      hist.forEach(h => { histMap[h.fecha] = h; });
+
+      let importados = 0;
+      filas.forEach(({ fecha, precioArs }) => {
+        const tc = getMep(fecha);
+        const precioUsd = Math.round((precioArs / tc) * 100) / 100;
+        if (!histMap[fecha]) histMap[fecha] = { fecha, Soja: null, 'Maíz': null, Girasol: null, Trigo: null, fuente: 'BCR/MEP' };
+        histMap[fecha][cereal] = precioUsd;
+        importados++;
+      });
+
+      const newHist = Object.values(histMap).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      saveHistorico(newHist);
+
+      status.textContent = `✓ ${importados} registros importados para ${cereal} (MEP diario real)`;
+      status.style.color = 'var(--success)';
+      document.getElementById('importFile').value = '';
+      renderPrecios();
+
+      const last = newHist[newHist.length - 1];
+      if (last && last[cereal]) {
+        livePrices[cereal] = last[cereal];
+        const p = last.fecha.split('-');
+        livePrices.fecha = p[2] + '/' + p[1] + '/' + p[0];
+        updatePricesBar();
+        renderStock();
+      }
+
+    } catch(err) {
+      status.textContent = '✗ Error: ' + err.message;
+      status.style.color = 'var(--danger)';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+
+</script>
+</body>
+</html>
