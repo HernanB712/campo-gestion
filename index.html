@@ -72,6 +72,7 @@
   }
   nav button:hover { color: var(--text); background: var(--surface2); }
   nav button.active { color: var(--text); background: var(--surface2); }
+  nav button .short { display: none; }
 
   /* PRICES BAR */
   .prices-bar {
@@ -307,7 +308,10 @@
   @media (max-width: 600px) {
     header { padding: 0 1rem; }
     main { padding: 1rem; }
-    nav button span { display: none; }
+    nav { gap: 0; }
+    nav button { padding: 0.5rem 0.55rem; font-size: 0.72rem; }
+    nav button .full { display: none; }
+    nav button .short { display: inline; }
   }
 </style>
 </head>
@@ -316,9 +320,9 @@
 <header>
   <div class="logo">🌾 Campo<span>.</span></div>
   <nav>
-    <button class="active" onclick="showPage('stock', this)"><span>Stock</span></button>
-    <button onclick="showPage('movimientos', this)"><span>Movimientos</span></button>
-    <button onclick="showPage('precios', this)"><span>Precios & Gráfico</span></button>
+    <button class="active" onclick="showPage('stock', this)"><span class="full">Stock</span><span class="short">Stock</span></button>
+    <button onclick="showPage('movimientos', this)"><span class="full">Movimientos</span><span class="short">Mov.</span></button>
+    <button onclick="showPage('precios', this)"><span class="full">Precios & Gráfico</span><span class="short">Precios</span></button>
   </nav>
 </header>
 
