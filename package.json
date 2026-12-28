@@ -1,0 +1,8 @@
+{
+  "name": "campo-gestion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "precios": "node scripts/fetch-precios.mjs"
+  }
+}

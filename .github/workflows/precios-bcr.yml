@@ -1,0 +1,35 @@
+name: Actualizar precios BCR
+
+on:
+  schedule:
+    # Lunes 09:00 (hora Argentina, UTC-3) = 12:00 UTC
+    - cron: "0 12 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar-precios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Bajar precios de la BCR y dólar MEP
+        run: node scripts/fetch-precios.mjs
+
+      - name: Commitear data/precios.json si cambió
+        run: |
+          git config user.name "campo-gestion-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if [ -z "$(git status --porcelain -- data/precios.json)" ]; then
+            echo "Sin cambios en los precios."
+          else
+            git add data/precios.json
+            git commit -m "Actualizar precios BCR y MEP"
+            git push
+          fi

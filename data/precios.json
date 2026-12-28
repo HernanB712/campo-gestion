@@ -1,0 +1,213 @@
+{
+  "actualizado": "2026-12-28T22:05:39.681Z",
+  "precios": {
+    "2026-12-14": {
+      "soja": {
+        "ars_tn": 565000,
+        "mep": 1654.51,
+        "usd_tn": 341.49,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 340200,
+        "mep": 1654.51,
+        "usd_tn": 205.62,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 292000,
+        "mep": 1654.51,
+        "usd_tn": 176.49,
+        "estimado": false
+      },
+      "girasol": {
+        "ars_tn": 623700,
+        "mep": 1654.51,
+        "usd_tn": 376.97,
+        "estimado": true
+      }
+    },
+    "2026-12-15": {
+      "soja": {
+        "ars_tn": 560000,
+        "mep": 1653.98,
+        "usd_tn": 338.58,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 339360,
+        "mep": 1653.98,
+        "usd_tn": 205.18,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 291700,
+        "mep": 1653.98,
+        "usd_tn": 176.36,
+        "estimado": false
+      },
+      "girasol": {
+        "ars_tn": 622160,
+        "mep": 1653.98,
+        "usd_tn": 376.16,
+        "estimado": true
+      }
+    },
+    "2026-12-16": {
+      "soja": {
+        "ars_tn": 555000,
+        "mep": 1646.68,
+        "usd_tn": 337.04,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 330000,
+        "mep": 1646.68,
+        "usd_tn": 200.4,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 290000,
+        "mep": 1646.68,
+        "usd_tn": 176.11,
+        "estimado": false
+      },
+      "girasol": {
+        "ars_tn": 619465,
+        "mep": 1646.68,
+        "usd_tn": 376.19,
+        "estimado": true
+      }
+    },
+    "2026-12-17": {
+      "soja": {
+        "ars_tn": 560000,
+        "mep": 1644.69,
+        "usd_tn": 340.49,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 322000,
+        "mep": 1644.69,
+        "usd_tn": 195.78,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 289800,
+        "mep": 1644.69,
+        "usd_tn": 176.2,
+        "estimado": false
+      },
+      "girasol": {
+        "ars_tn": 619850,
+        "mep": 1644.69,
+        "usd_tn": 376.88,
+        "estimado": true
+      }
+    },
+    "2026-12-18": {
+      "soja": {
+        "ars_tn": 570000,
+        "mep": 1649.18,
+        "usd_tn": 345.63,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 323000,
+        "mep": 1649.18,
+        "usd_tn": 195.85,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 290700,
+        "mep": 1649.18,
+        "usd_tn": 176.27,
+        "estimado": false
+      },
+      "girasol": {
+        "ars_tn": 613700,
+        "mep": 1649.18,
+        "usd_tn": 372.12,
+        "estimado": true
+      }
+    },
+    "2026-12-21": {
+      "soja": {
+        "ars_tn": 580000,
+        "mep": 1652.6,
+        "usd_tn": 350.96,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 328650,
+        "mep": 1652.6,
+        "usd_tn": 198.87,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 293000,
+        "mep": 1652.6,
+        "usd_tn": 177.3,
+        "estimado": false
+      },
+      "girasol": {
+        "ars_tn": 607125,
+        "mep": 1652.6,
+        "usd_tn": 367.38,
+        "estimado": true
+      }
+    },
+    "2026-12-22": {
+      "soja": {
+        "ars_tn": 577000,
+        "mep": 1653.81,
+        "usd_tn": 348.89,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 331895,
+        "mep": 1653.81,
+        "usd_tn": 200.69,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 291400,
+        "mep": 1653.81,
+        "usd_tn": 176.2,
+        "estimado": true
+      },
+      "girasol": {
+        "ars_tn": 600000,
+        "mep": 1653.81,
+        "usd_tn": 362.8,
+        "estimado": true
+      }
+    },
+    "2026-12-23": {
+      "soja": {
+        "ars_tn": 585000,
+        "mep": 1656.6,
+        "usd_tn": 353.13,
+        "estimado": false
+      },
+      "trigo": {
+        "ars_tn": 332100,
+        "mep": 1656.6,
+        "usd_tn": 200.47,
+        "estimado": false
+      },
+      "maiz": {
+        "ars_tn": 291600,
+        "mep": 1656.6,
+        "usd_tn": 176.02,
+        "estimado": true
+      },
+      "girasol": {
+        "ars_tn": 607500,
+        "mep": 1656.6,
+        "usd_tn": 366.71,
+        "estimado": true
+      }
+    }
+  }
+}
