@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Campo · Gestión de Cereales</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cg fill='%23d4a017'%3E%3C!-- tallo --%3E%3Crect x='15' y='8' width='2' height='18' rx='1'/%3E%3C!-- granos izquierda --%3E%3Cellipse cx='11' cy='12' rx='3.5' ry='2' transform='rotate(-30 11 12)'/%3E%3Cellipse cx='11' cy='17' rx='3.5' ry='2' transform='rotate(-30 11 17)'/%3E%3C!-- granos derecha --%3E%3Cellipse cx='21' cy='12' rx='3.5' ry='2' transform='rotate(30 21 12)'/%3E%3Cellipse cx='21' cy='17' rx='3.5' ry='2' transform='rotate(30 21 17)'/%3E%3C!-- punta --%3E%3Cellipse cx='16' cy='8' rx='2' ry='3' fill='%23d4a017'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="icons/espiga.svg">
+<link rel="apple-touch-icon" href="icons/espiga.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1117">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -521,7 +524,7 @@ const KEY_MOV   = 'campo_movimientos';
 const KEY_HIST  = 'campo_historico';
 const KEY_PREC  = 'campo_precios_hoy';
 
-let livePrices = { Soja: null, Maíz: null, Girasol: null, Trigo: null, fecha: null };
+let livePrices = { Soja: null, Maíz: null, Girasol: null, Trigo: null, fecha: null, estimado: {} };
 let mainChart = null;
 
 // cerealActivo: qué cereales están prendidos (precio + stock si stock está on)
@@ -596,16 +599,17 @@ function guardarPreciosModal() {
 
 
 function updatePricesBar() {
-  const fmt = v => v != null ? `USD ${v.toFixed(2)}/tn` : '—';
-  document.getElementById('pSoja').textContent    = fmt(livePrices.Soja);
-  document.getElementById('pMaiz').textContent    = fmt(livePrices['Maíz']);
-  document.getElementById('pGirasol').textContent = fmt(livePrices.Girasol);
-  document.getElementById('pTrigo').textContent   = fmt(livePrices.Trigo);
+  const est = livePrices.estimado || {};
+  const fmt = (v, key) => v != null ? `USD ${v.toFixed(2)}/tn${est[key] ? ' (est.)' : ''}` : '—';
+  document.getElementById('pSoja').textContent    = fmt(livePrices.Soja, 'Soja');
+  document.getElementById('pMaiz').textContent    = fmt(livePrices['Maíz'], 'Maíz');
+  document.getElementById('pGirasol').textContent = fmt(livePrices.Girasol, 'Girasol');
+  document.getElementById('pTrigo').textContent   = fmt(livePrices.Trigo, 'Trigo');
   if (livePrices.fecha) {
     document.getElementById('priceDate').textContent = `Pizarra Rosario · ${livePrices.fecha}`;
   }
   document.getElementById('refPrices').textContent =
-    `Soja ${fmt(livePrices.Soja)} · Maíz ${fmt(livePrices['Maíz'])} · Girasol ${fmt(livePrices.Girasol)} · Trigo ${fmt(livePrices.Trigo)}`;
+    `Soja ${fmt(livePrices.Soja, 'Soja')} · Maíz ${fmt(livePrices['Maíz'], 'Maíz')} · Girasol ${fmt(livePrices.Girasol, 'Girasol')} · Trigo ${fmt(livePrices.Trigo, 'Trigo')}`;
 }
 
 // ──────────────────────────────────────────
@@ -1154,7 +1158,72 @@ window.addEventListener('DOMContentLoaded', () => {
     const cached = JSON.parse(localStorage.getItem(KEY_PREC) || '{}');
     if (cached.Soja) { Object.assign(livePrices, cached); updatePricesBar(); renderStock(); }
   } catch {}
+
+  cargarPreciosAutomaticos();
 });
+
+// ──────────────────────────────────────────
+// COTIZACIONES AUTOMÁTICAS — data/precios.json (GitHub Actions, semanal)
+// ──────────────────────────────────────────
+async function cargarPreciosAutomaticos() {
+  let db;
+  try {
+    const res = await fetch('data/precios.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    db = await res.json();
+  } catch {
+    return; // sin conexión, o corriendo el archivo local sin servidor: sigue el flujo manual
+  }
+  if (!db || !db.precios) return;
+
+  const CLAVE = { soja: 'Soja', maiz: 'Maíz', girasol: 'Girasol', trigo: 'Trigo' };
+  const fechas = Object.keys(db.precios).sort();
+  if (!fechas.length) return;
+
+  // Completa el histórico con fechas que todavía no estén cargadas —
+  // nunca pisa un dato que ya exista (importado a mano o del seed).
+  const hist = loadHistorico();
+  const existentes = new Set(hist.map(h => h.fecha));
+  let agregados = 0;
+  for (const fecha of fechas) {
+    if (existentes.has(fecha)) continue;
+    const dia = db.precios[fecha];
+    const entry = { fecha, fuente: 'BCR-auto' };
+    for (const [clave, nombre] of Object.entries(CLAVE)) {
+      if (dia[clave]) entry[nombre] = dia[clave].usd_tn;
+    }
+    hist.push(entry);
+    agregados++;
+  }
+  if (agregados) {
+    hist.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    saveHistorico(hist);
+  }
+
+  // Actualiza la barra de precios solo si el dato automático es más nuevo
+  // que lo que ya se esté mostrando (no pisa una carga manual del día).
+  const ultimaFecha = fechas[fechas.length - 1];
+  const fechaActual = livePrices.fecha
+    ? livePrices.fecha.split('/').reverse().join('-')
+    : null;
+  if (!fechaActual || ultimaFecha > fechaActual) {
+    const dia = db.precios[ultimaFecha];
+    const estimado = {};
+    for (const [clave, nombre] of Object.entries(CLAVE)) {
+      if (dia[clave]) {
+        livePrices[nombre] = dia[clave].usd_tn;
+        estimado[nombre] = !!dia[clave].estimado;
+      }
+    }
+    livePrices.estimado = estimado;
+    const [y, m, d] = ultimaFecha.split('-');
+    livePrices.fecha = `${d}/${m}/${y}`;
+    updatePricesBar();
+    renderStock();
+  }
+
+  if (document.getElementById('page-precios').classList.contains('active')) renderPrecios();
+}
 
 // ──────────────────────────────────────────
 // IMPORTAR EXCEL BCR — Conversión ARS → USD MEP
@@ -1321,7 +1390,10 @@ async function importarExcel() {
   reader.readAsArrayBuffer(file);
 }
 
-
+// PWA — instalable en el celu
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 </script>
 </body>
 </html>

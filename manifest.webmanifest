@@ -1,0 +1,14 @@
+{
+  "name": "Campo · Gestión",
+  "short_name": "Campo",
+  "description": "Stock, precios y gastos del campo",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "icons/espiga.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
