@@ -94,7 +94,11 @@ En cada paso: mostrar el resultado, probarlo, y recién ahí pasar al siguiente.
 
 ## Estado
 - [x] Paso 1 — listo. Boceto visual aprobado por Hernán (`boceto_celular.html` y `boceto_compu.html`, publicados también como Artifacts). Mantienen la estética oscura, tipografías y espiga dorada de la app actual.
-- [ ] Paso 2 — en curso. Cotizaciones automáticas semanales.
-  - Investigado: la pizarra de la BCR (`cac.bcr.com.ar/es/precios-de-pizarra/consultas`) se puede leer con una URL simple por cereal, sin bajar Excel a mano: `?product=<id>&type=pizarra&date_start=YYYY-MM-DD&date_end=YYYY-MM-DD&period=day&op=Filtrar`. IDs de producto confirmados: Soja=13, Trigo=8, Maíz=3, Girasol=9. Cuando no hay cotización ese día, la BCR devuelve "S/C" (hay que dejarlo vacío, no inventar).
-  - El dólar MEP ya se puede seguir pidiendo igual que hace hoy el HTML: `mercados.ambito.com/dolar/mep/historico-general/<desde>/<hasta>`.
-  - Pendiente: cuenta de GitHub de Hernán (para repo + Actions + Pages gratis) y nombre del repositorio.
+- [x] Repositorio creado: `github.com/HernanB712/campo-gestion`, público. **Importante**: se excluyó a propósito `PROYECTO_RESUMEN.md` (vía `.gitignore`, queda solo local) y se sacó del HTML un seed hardcodeado con movimientos reales (cosechas/ventas reales de ATS) porque el repo es público — no debe volver a cargarse ahí info real de stock/ventas.
+- [x] Paso 2 — listo (a confirmar primera corrida real del cron). Cotizaciones automáticas semanales.
+  - `scripts/fetch-precios.mjs` (sin dependencias externas): pide la pizarra de la BCR con `type=any` (trae precio oficial **y** estimativo BCR cuando no hay pizarra fijada — a pedido de Hernán, para no dejar huecos en el gráfico, pero tampoco poner 0 ni inventar). Marca cada dato con `estimado: true/false`. IDs de producto: Soja=13, Trigo=8, Maíz=3, Girasol=9.
+  - Dólar MEP: `mercados.ambito.com/dolar/mep/historico-general/<desde>/<hasta>` (mismo que usa hoy el HTML).
+  - `.github/workflows/precios-bcr.yml`: corre los lunes 09:00 ARG (12:00 UTC) y con botón manual (workflow_dispatch) en la pestaña Actions del repo. Comitea `data/precios.json` solo si cambió.
+  - `data/precios.json`: formato `{ fecha: { cereal: { ars_tn, mep, usd_tn, estimado } } }`. Si un cereal no tiene ni precio oficial ni estimativo ese día, no aparece esa clave (nunca 0).
+  - Pendiente: que Hernán dispare manualmente el workflow una vez desde GitHub (pestaña Actions → "Actualizar precios BCR" → "Run workflow") para confirmar que corre bien en CI, no solo local.
+- [ ] Paso 3 — pendiente. Publicar la app (GitHub Pages, instalable en celu) y conectar `campo_cereales_20_1.html` para que lea `data/precios.json` en vez de depender solo de la importación manual de Excel. Ahí migran los datos de localStorage a la base compartida.
