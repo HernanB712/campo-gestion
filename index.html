@@ -526,6 +526,15 @@
     <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:2rem;width:420px;max-width:95vw;max-height:90vh;overflow-y:auto;">
       <div style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;margin-bottom:1.25rem;" id="modalGastoTitulo">Cargar gasto</div>
       <input type="hidden" id="gId">
+
+      <div style="display:flex;gap:0.5rem;margin-bottom:1rem;">
+        <button type="button" class="btn" id="btnDictar" onclick="dictarGasto()" style="flex:1;background:var(--surface2);border:1px solid var(--border);">🎤 Dictar</button>
+        <button type="button" class="btn" id="btnAnalizarIA" onclick="analizarGastoConIA()" style="flex:1;background:var(--surface2);border:1px solid var(--border);">✨ Analizar con IA</button>
+      </div>
+      <div id="iaEstado" style="display:none;font-size:0.78rem;color:var(--muted);margin-bottom:0.8rem;"></div>
+      <div id="iaAviso" style="display:none;font-size:0.8rem;color:var(--gold);background:rgba(212,160,23,0.1);border:1px solid rgba(212,160,23,0.3);border-radius:8px;padding:0.6rem 0.8rem;margin-bottom:1rem;line-height:1.4;"></div>
+      <div id="iaDiffs" style="display:none;font-size:0.8rem;color:var(--danger);background:rgba(248,81,73,0.1);border:1px solid rgba(248,81,73,0.3);border-radius:8px;padding:0.6rem 0.8rem;margin-bottom:1rem;line-height:1.6;"></div>
+
       <div style="display:flex;flex-direction:column;gap:0.8rem;">
         <div class="form-group"><label>Fecha</label><input type="date" id="gFecha"></div>
         <div class="form-group"><label>Campo</label>
@@ -1285,6 +1294,12 @@ function abrirModalGasto(id) {
   document.getElementById('gastoError').textContent = '';
   document.getElementById('gFoto').value = '';
   document.getElementById('gFotoPreviewWrap').style.display = 'none';
+  textoDictadoGasto = '';
+  document.getElementById('iaEstado').style.display = 'none';
+  document.getElementById('iaAviso').style.display = 'none';
+  const diffsBoxReset = document.getElementById('iaDiffs');
+  diffsBoxReset.innerHTML = '';
+  diffsBoxReset.style.display = 'none';
 
   if (esEdicion) {
     const g = gastosCache.find(x => String(x.id) === String(id));
@@ -1410,6 +1425,126 @@ async function subirFoto(file) {
   const { error } = await sb.storage.from('facturas').upload(nombre, blob, { contentType: 'image/jpeg' });
   if (error) throw error;
   return sb.storage.from('facturas').getPublicUrl(nombre).data.publicUrl;
+}
+
+// ──────────────────────────────────────────
+// CARGA CON IA (paso 8): dictado por voz + lectura de foto
+// ──────────────────────────────────────────
+let textoDictadoGasto = '';
+let reconocimientoVoz = null;
+
+function dictarGasto() {
+  const Reconocedor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Reconocedor) {
+    alert('Este navegador no permite dictado por voz. Podés escribir la descripción a mano, o sacar una foto y tocar "Analizar con IA".');
+    return;
+  }
+  const btn = document.getElementById('btnDictar');
+  reconocimientoVoz = new Reconocedor();
+  reconocimientoVoz.lang = 'es-AR';
+  reconocimientoVoz.interimResults = false;
+  btn.textContent = '🎤 Escuchando...';
+  btn.disabled = true;
+
+  reconocimientoVoz.onresult = (e) => {
+    textoDictadoGasto = e.results[0][0].transcript;
+    btn.textContent = '🎤 Dictar';
+    btn.disabled = false;
+    analizarGastoConIA();
+  };
+  reconocimientoVoz.onerror = () => {
+    btn.textContent = '🎤 Dictar';
+    btn.disabled = false;
+    alert('No se entendió el dictado. Probá de nuevo.');
+  };
+  reconocimientoVoz.onend = () => {
+    btn.textContent = '🎤 Dictar';
+    btn.disabled = false;
+  };
+  reconocimientoVoz.start();
+}
+
+function blobABase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function analizarGastoConIA() {
+  const archivo = document.getElementById('gFoto').files[0];
+  if (!archivo && !textoDictadoGasto) {
+    alert('Sacá una foto de la factura y/o dictá antes de analizar.');
+    return;
+  }
+
+  const estado = document.getElementById('iaEstado');
+  const avisoBox = document.getElementById('iaAviso');
+  const diffsBox = document.getElementById('iaDiffs');
+  estado.style.display = 'block';
+  estado.textContent = 'Analizando con IA...';
+  avisoBox.style.display = 'none';
+  diffsBox.style.display = 'none';
+  document.getElementById('btnAnalizarIA').disabled = true;
+
+  try {
+    const body = {
+      texto_dictado: textoDictadoGasto || null,
+      rubros: rubrosCache.map(r => r.nombre),
+      campos: ['Campo chico', 'Campo grande'],
+    };
+    if (archivo) {
+      const blob = await comprimirImagen(archivo);
+      body.image_base64 = await blobABase64(blob);
+      body.image_media_type = 'image/jpeg';
+    }
+
+    const { data, error } = await sb.functions.invoke('analizar-gasto', { body });
+    if (error) throw error;
+    const datos = data?.datos;
+    if (!datos) throw new Error('La IA no devolvió datos.');
+
+    aplicarSugerenciaConAviso('gFecha', datos.fecha);
+    aplicarSugerenciaConAviso('gMonto', datos.monto);
+    if (datos.moneda) document.getElementById('gMoneda').value = datos.moneda;
+    aplicarSugerenciaConAviso('gDescripcion', datos.descripcion_sugerida);
+    if (datos.rubro_sugerido) document.getElementById('gRubro').value = findOptionValueByText('gRubro', datos.rubro_sugerido);
+    if (datos.campo_sugerido) document.getElementById('gCampo').value = datos.campo_sugerido;
+
+    estado.textContent = `Listo (confianza: ${datos.confianza}). Revisá los datos antes de guardar.`;
+    if (datos.aviso) {
+      avisoBox.textContent = '⚠ ' + datos.aviso;
+      avisoBox.style.display = 'block';
+    }
+  } catch (err) {
+    estado.textContent = 'No se pudo analizar: ' + err.message;
+  } finally {
+    document.getElementById('btnAnalizarIA').disabled = false;
+  }
+}
+
+function findOptionValueByText(selectId, texto) {
+  const sel = document.getElementById(selectId);
+  const opt = [...sel.options].find(o => o.textContent.trim() === texto);
+  return opt ? opt.value : texto;
+}
+
+// Si el campo ya tenía un valor distinto al sugerido, no lo pisa — lo deja
+// anotado en "iaDiffs" para que la persona confirme con un toque. La IA
+// nunca corrige sola (CLAUDE.md).
+function aplicarSugerenciaConAviso(inputId, valorSugerido) {
+  if (valorSugerido == null || valorSugerido === '') return;
+  const input = document.getElementById(inputId);
+  const actual = input.value.trim();
+  if (!actual) { input.value = valorSugerido; return; }
+  if (String(actual) === String(valorSugerido)) return;
+
+  const diffsBox = document.getElementById('iaDiffs');
+  diffsBox.style.display = 'block';
+  diffsBox.innerHTML += `<div>Cargaste <b>${actual}</b> pero la IA leyó <b>${valorSugerido}</b> en "${input.previousElementSibling?.textContent || inputId}".
+    <button type="button" class="btn" style="padding:0.15rem 0.5rem;font-size:0.72rem;" onclick='document.getElementById(${JSON.stringify(inputId)}).value=${JSON.stringify(String(valorSugerido))}'>usar ${valorSugerido}</button></div>`;
 }
 
 async function guardarGasto() {
