@@ -19,6 +19,7 @@ Usuario: Hernán (administra los números del campo de su mamá, que es la dueñ
 5. No meter grandes volúmenes de datos dentro del HTML: van en archivos aparte o en la base.
 6. Antes de cambios importantes, explicar qué se va a hacer y pedir aprobación. Hernán no es programador: explicar en simple.
 7. Mantener la estética actual (tema oscuro agrícola, ícono de espiga dorada). Hasta 0 costo fijo mensual.
+8. Hay un número de versión visible al lado del logo (`#appVersion` en `index.html`, ej. "v0.1"), para que Hernán sepa si está viendo la versión nueva o una vieja guardada en caché. **Subirlo un paso en cada commit que toque `index.html`** (v0.1 → v0.2 → ...).
 
 ## Objetivo
 Pasar de "HTML en mi compu" a una app web instalable (PWA) que:
