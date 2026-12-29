@@ -53,6 +53,7 @@ Deno.serve(async (req: Request) => {
       text:
         `Esto es ${partesDescripcion.join(" y ")}, de un gasto de un campo agropecuario en Argentina. ` +
         `Extraé los datos del gasto. Si un dato no está claro o no figura, dejalo en null y explicá por qué en "aviso" — nunca inventes un valor. ` +
+        `Si te dan un precio por hectárea (o por unidad) Y la cantidad de hectáreas (o unidades) tratadas en el mismo texto, sí podés calcular vos el monto total multiplicando ambos — no es inventar, es la cuenta que te dieron los datos para hacer; explicá esa cuenta en "aviso" para que se pueda revisar. Si falta precio por hectárea o la cantidad de hectáreas, dejá "monto" en null y pedí el dato que falta. ` +
         `Si el monto que se ve es muy distinto de lo que parecería razonable, o hay algo ambiguo, avisalo igual en "aviso".`,
     });
 
