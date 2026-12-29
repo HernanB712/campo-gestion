@@ -802,12 +802,14 @@ async function cerrarSesion() {
 async function onLogin() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return;
-  const { data: perfil } = await sb.from('profiles').select('role').eq('id', user.id).single();
+  const { data: perfil, error } = await sb.from('profiles').select('role').eq('id', user.id).single();
+  if (error) console.error('No se pudo leer el perfil:', user.id, error);
   currentUser = { id: user.id, email: user.email, role: perfil ? perfil.role : 'gastos' };
 
   document.getElementById('loginOverlay').style.display = 'none';
   document.getElementById('userBadge').textContent =
-    `${currentUser.email} · ${currentUser.role === 'admin' ? 'acceso total' : 'solo gastos'}`;
+    `${currentUser.email} · ${currentUser.role === 'admin' ? 'acceso total' : 'solo gastos'}` +
+    (error ? ' (no se encontró el perfil — ver consola)' : '');
 
   aplicarPermisos();
   await sincronizarMovimientosDesdeDB();
