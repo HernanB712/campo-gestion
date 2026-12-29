@@ -894,9 +894,9 @@ async function guardarMovimiento() {
 }
 
 function editarMov(id) {
-  const m = loadMovimientos().find(x => x.id === id);
-  if (!m) return;
-  editandoMovId = id;
+  const m = loadMovimientos().find(x => String(x.id) === String(id));
+  if (!m) { console.error('editarMov: no encontrado', id, loadMovimientos()); alert('No se encontró ese movimiento. Recargá la página e intentá de nuevo.'); return; }
+  editandoMovId = m.id;
   document.getElementById('qFecha').value = m.fecha;
   document.getElementById('qCereal').value = m.cereal;
   document.getElementById('qTipo').value = m.tipo;
@@ -1188,8 +1188,8 @@ function abrirModalGasto(id) {
   document.getElementById('gFotoPreviewWrap').style.display = 'none';
 
   if (esEdicion) {
-    const g = gastosCache.find(x => x.id === id);
-    if (!g) return;
+    const g = gastosCache.find(x => String(x.id) === String(id));
+    if (!g) { console.error('abrirModalGasto: no encontrado', id, gastosCache); return; }
     document.getElementById('gFecha').value = g.fecha;
     document.getElementById('gCampo').value = g.campo;
     document.getElementById('gRubro').value = g.rubro_id;
