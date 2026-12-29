@@ -95,8 +95,9 @@ En cada paso: mostrar el resultado, probarlo, y recién ahí pasar al siguiente.
 ## Pendiente de la mamá de Hernán
 Lista viva: cada vez que surge un dato que solo lo tiene ella, se agrega acá. Hernán se la manda cuando junta varias.
 - [ ] Actividad real de la campaña desde mayo 2026 hasta hoy: cosechas y ventas que no están cargadas en ningún lado (el último movimiento registrado es del 08/05/2026).
-- [ ] Hectáreas de **Campo chico** y de **Campo grande** (para el paso 6, resultado por campo).
-- [ ] Quintales de soja por hectárea que se pagan de alquiler en la zona (para comparar contra alquilar, paso 6).
+- [ ] A qué campo (Campo chico o Campo grande) pertenece cada uno de los 4 movimientos históricos ya cargados — por ahora quedaron todos puestos en "Campo chico" a modo de relleno, hay que corregirlos desde la app (botón ✎ en Movimientos) con el dato real.
+- [x] Hectáreas: Hernán dio un valor aproximado para arrancar — **Campo chico 80 ha, Campo grande 100 ha**. Son estimados, a confirmar con la mamá. Editables desde la pestaña Resultado (card "Datos de referencia").
+- [x] Alquiler de la zona: Hernán dio **8 qq de soja/ha** como estimado para arrancar. A confirmar. Editable desde el mismo lugar.
 - [ ] Confirmar que "Campo chico" y "Campo grande" son los nombres/la forma de identificarlos que ella también reconoce (ya están así en la app, pero conviene chequear que no haya otra forma más clara de nombrarlos o identificarlos, por ej. por partido/localidad).
 
 ## Estado
@@ -134,3 +135,11 @@ Lista viva: cada vez que surge un dato que solo lo tiene ella, se agrega acá. H
   - **Bug del Trigo corregido**: el modal "Cargar precios del día", el formulario "Agregar precio histórico manual" y la tabla "Precios registrados" no tenían campo/columna de Trigo — se agregaron los tres (cuidado si se vuelve a tocar esta zona: es el error que más se repite, por regla del CLAUDE.md).
   - **Histórico de precios migrado a la base compartida**: `supabase/03_precios_historico.sql` crea `precios_historico` (una fila por fecha, con los 4 cereales), con el mismo esquema de permisos que las cotizaciones: cualquiera logueado lee, solo Hernán (admin) escribe/borra. El seed mensual hardcodeado y `data/precios.json` (automático semanal) siguen funcionando igual que antes — esto solo suma lo que Hernán carga a mano o por Excel, para que su mamá también lo vea.
   - **Probado y confirmado**: Hernán importó un Excel de Trigo (más de un año de cotizaciones), el gráfico lo muestra bien, y entrando con la cuenta de la mamá se ve el mismo histórico actualizado.
+
+- [ ] Paso 6 — en curso. Resultado por campo + comparación contra alquiler.
+  - `supabase/04_resultado_por_campo.sql`: agrega columna `campana` a `movimientos` (le faltaba); crea `campos_config` (hectáreas por campo) y `config_general` (hoy solo `alquiler_qq_soja_ha`), ambas editables solo por admin, con los valores estimados de Hernán como seed. Los 4 movimientos viejos que no tenían campo/campaña quedaron con `campo='Campo chico'` y `campana='2026/27'` de relleno — **falta corregirlos con el dato real** (ver lista de pendientes de la mamá).
+  - **Pendiente: Hernán todavía no corrió `04_resultado_por_campo.sql`.**
+  - `index.html`: el formulario de movimientos ahora tiene Campo y Campaña, y se puede **editar** un movimiento (antes solo se podía borrar) — botón ✎ junto al de borrar, ambos solo para admin.
+  - Nueva pestaña **"Resultado"**: tarjetas de Campo chico y Campo grande lado a lado (ingresos − directos − comercialización = margen bruto; − estructura = resultado; mejoras se muestran aparte, sin restar, como pide el CLAUDE.md), comparación contra alquilar (hectáreas × qq/ha × precio de soja del día ÷ 10), y una tabla de gastos por rubro comparando campañas. La tarjeta de "Datos de referencia" (hectáreas, alquiler) es editable solo para admin.
+  - Todos los cálculos de ingresos/gastos para esta pestaña se hacen en USD (igual que el resto de la app: movimientos ya cargan precio en USD/tn, gastos usan el `monto_usd` convertido a MEP del día).
+  - Probado localmente con datos simulados (sin backend real): los números cierran bien (ingresos − gastos = resultado, comparación de alquiler, tabla por campaña), y las columnas de Movimientos no se desalinean con los campos nuevos. Falta probar contra la base real una vez que Hernán corra el SQL.
