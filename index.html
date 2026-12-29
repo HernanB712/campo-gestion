@@ -238,6 +238,11 @@
   }
   .card h3 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 1.25rem; font-weight: 600; }
 
+  /* CHIPS (filtros de gastos) */
+  .chip-row { display: flex; gap: 0.5rem; margin-bottom: 1.1rem; flex-wrap: wrap; }
+  .chip { font-size: 0.78rem; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); padding: 0.35rem 0.85rem; border-radius: 999px; cursor: pointer; }
+  .chip.active { color: var(--text); border-color: var(--gold); background: rgba(212,160,23,0.1); }
+
   /* TABLE */
   .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   .data-table th {
@@ -332,6 +337,7 @@
   <div class="logo">🌾 Campo<span>.</span></div>
   <nav>
     <button class="active" onclick="showPage('stock', this)"><span class="full">Stock</span><span class="short">Stock</span></button>
+    <button onclick="showPage('gastos', this)"><span class="full">Gastos</span><span class="short">Gastos</span></button>
     <button onclick="showPage('movimientos', this)"><span class="full">Movimientos</span><span class="short">Mov.</span></button>
     <button onclick="showPage('precios', this)"><span class="full">Precios & Gráfico</span><span class="short">Precios</span></button>
   </nav>
@@ -431,6 +437,77 @@
         <div class="form-group" style="align-self:end">
           <button class="btn btn-primary" onclick="agregarMovimiento()">+ Registrar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ GASTOS PAGE ═══════ -->
+  <div id="page-gastos" class="page">
+    <div class="section-title">Gastos <small>por campo y campaña</small></div>
+
+    <div class="total-bar" id="gastosTotalBar">
+      <div class="total-item"><label>Gastado este mes</label><div class="val" id="gastosMes">—</div></div>
+      <div class="total-item"><label>Campaña actual</label><div class="val" style="font-size:1.1rem" id="gastosCampana">—</div></div>
+    </div>
+
+    <button class="btn btn-primary" id="btnAbrirGasto" onclick="abrirModalGasto()" style="width:100%;padding:1rem;font-size:1.05rem;margin-bottom:1.25rem;">+ Cargar gasto</button>
+
+    <div class="chip-row" id="gastosChips">
+      <div class="chip active" data-cat="todos" onclick="filtrarGastos('todos', this)">Todos</div>
+      <div class="chip" data-cat="directo" onclick="filtrarGastos('directo', this)">Directos</div>
+      <div class="chip" data-cat="comercializacion" onclick="filtrarGastos('comercializacion', this)">Comercialización</div>
+      <div class="chip" data-cat="estructura" onclick="filtrarGastos('estructura', this)">Estructura</div>
+      <div class="chip" data-cat="mejora" onclick="filtrarGastos('mejora', this)">Mejoras</div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" id="gastosTable">
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Campo</th><th>Rubro</th><th>Monto</th><th>Descripción</th><th>Cargado por</th><th id="thAccionesGasto"></th>
+          </tr>
+        </thead>
+        <tbody id="gastosBody"></tbody>
+      </table>
+      <div class="empty" id="gastosEmpty" style="display:none">No hay gastos cargados todavía.</div>
+    </div>
+  </div>
+
+  <!-- MODAL CARGAR / EDITAR GASTO -->
+  <div id="modalGasto" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:999;align-items:center;justify-content:center;">
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:2rem;width:420px;max-width:95vw;max-height:90vh;overflow-y:auto;">
+      <div style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;margin-bottom:1.25rem;" id="modalGastoTitulo">Cargar gasto</div>
+      <input type="hidden" id="gId">
+      <div style="display:flex;flex-direction:column;gap:0.8rem;">
+        <div class="form-group"><label>Fecha</label><input type="date" id="gFecha"></div>
+        <div class="form-group"><label>Campo</label>
+          <select id="gCampo"><option>Campo chico</option><option>Campo grande</option></select>
+        </div>
+        <div class="form-group"><label>Rubro</label><select id="gRubro"></select></div>
+        <div class="form-group"><label>Campaña</label><input type="text" id="gCampana" value="2026/27"></div>
+        <div class="form-group"><label>Cultivo (opcional)</label>
+          <select id="gCultivo"><option value="">—</option><option>Soja</option><option>Maíz</option><option>Girasol</option><option>Trigo</option></select>
+        </div>
+        <div class="form-group">
+          <label>Monto</label>
+          <div style="display:flex;gap:0.5rem;">
+            <input type="number" id="gMonto" placeholder="0.00" min="0" step="0.01" style="flex:1;">
+            <select id="gMoneda" style="width:90px;"><option value="ARS">ARS</option><option value="USD">USD</option></select>
+          </div>
+        </div>
+        <div class="form-group"><label>Descripción</label><input type="text" id="gDescripcion" placeholder="ej: Gasoil camioneta"></div>
+        <div class="form-group">
+          <label>Foto de factura (opcional)</label>
+          <input type="file" id="gFoto" accept="image/*">
+          <div id="gFotoPreviewWrap" style="display:none;margin-top:0.5rem;">
+            <img id="gFotoPreview" style="max-width:100%;max-height:140px;border-radius:8px;">
+          </div>
+        </div>
+      </div>
+      <div id="gastoError" style="color:var(--danger);font-size:0.8rem;margin-top:0.75rem;"></div>
+      <div style="display:flex;gap:0.75rem;margin-top:1.5rem;">
+        <button class="btn btn-primary" style="flex:1" id="btnGuardarGasto" onclick="guardarGasto()">✓ Guardar</button>
+        <button class="btn" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)" onclick="cerrarModalGasto()">Cancelar</button>
       </div>
     </div>
   </div>
@@ -574,6 +651,7 @@ function showPage(name, btn) {
   document.getElementById('page-' + name).classList.add('active');
   btn.classList.add('active');
   if (name === 'stock')     renderStock();
+  if (name === 'gastos')   renderGastos();
   if (name === 'movimientos') renderMovimientos();
   if (name === 'precios')   renderPrecios();
 }
@@ -813,6 +891,8 @@ async function onLogin() {
 
   aplicarPermisos();
   await sincronizarMovimientosDesdeDB();
+  await cargarRubros();
+  await sincronizarGastosDesdeDB();
 }
 
 function aplicarPermisos() {
@@ -862,6 +942,252 @@ async function migrarMovimientosALaBase() {
   document.getElementById('btnMigrarMovimientos').style.display = 'none';
   await sincronizarMovimientosDesdeDB();
   alert('Listo, tus movimientos ya están en la base compartida.');
+}
+
+// ──────────────────────────────────────────
+// GASTOS (paso 5)
+// ──────────────────────────────────────────
+let rubrosCache = [];
+let gastosCache = [];
+let filtroGastoActivo = 'todos';
+const NOMBRE_CATEGORIA = { directo: 'Directos', comercializacion: 'Comercialización', estructura: 'Estructura', mejora: 'Mejoras' };
+
+async function cargarRubros() {
+  const { data, error } = await sb.from('rubros').select('*').eq('activo', true).order('categoria').order('nombre');
+  if (error) { console.error('Error leyendo rubros:', error); return; }
+  rubrosCache = data;
+  const sel = document.getElementById('gRubro');
+  const porCategoria = {};
+  data.forEach(r => { (porCategoria[r.categoria] ||= []).push(r); });
+  sel.innerHTML = Object.entries(porCategoria).map(([cat, items]) => `
+    <optgroup label="${NOMBRE_CATEGORIA[cat] || cat}">
+      ${items.map(r => `<option value="${r.id}">${r.nombre}</option>`).join('')}
+    </optgroup>
+  `).join('');
+}
+
+async function sincronizarGastosDesdeDB() {
+  const { data, error } = await sb.from('gastos').select('*').order('fecha', { ascending: false });
+  if (error) { console.error('Error leyendo gastos:', error); return; }
+  gastosCache = data;
+  if (document.getElementById('page-gastos').classList.contains('active')) renderGastos();
+}
+
+function filtrarGastos(categoria, chipEl) {
+  filtroGastoActivo = categoria;
+  document.querySelectorAll('#gastosChips .chip').forEach(c => c.classList.remove('active'));
+  chipEl.classList.add('active');
+  renderGastos();
+}
+
+function renderGastos() {
+  const esAdmin = currentUser && currentUser.role === 'admin';
+  // (la columna de acciones siempre tiene al menos el botón de editar, para los dos roles)
+
+  const porRubro = Object.fromEntries(rubrosCache.map(r => [r.id, r]));
+  const filtrados = gastosCache.filter(g => {
+    if (filtroGastoActivo === 'todos') return true;
+    const r = porRubro[g.rubro_id];
+    return r && r.categoria === filtroGastoActivo;
+  });
+
+  const body = document.getElementById('gastosBody');
+  const empty = document.getElementById('gastosEmpty');
+  body.innerHTML = '';
+  if (!filtrados.length) { empty.style.display = 'block'; }
+  else {
+    empty.style.display = 'none';
+    body.innerHTML = filtrados.map(g => {
+      const rubro = porRubro[g.rubro_id];
+      const montoTxt = g.monto_original != null
+        ? `${g.moneda === 'USD' ? 'USD' : '$'} ${Number(g.monto_original).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+        : '—';
+      return `<tr>
+        <td>${g.fecha}</td>
+        <td>${g.campo}</td>
+        <td>${rubro ? rubro.nombre : '—'}</td>
+        <td>${montoTxt}</td>
+        <td>${g.descripcion || ''}${g.foto_url ? ' 📎' : ''}</td>
+        <td style="font-size:0.75rem;color:var(--muted)">${g.created_by_email || '—'}</td>
+        ${esAdmin ? `<td style="display:flex;gap:0.4rem;">
+          <button class="btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="abrirModalGasto(${g.id})">✎</button>
+          <button class="btn btn-danger" style="padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="eliminarGasto(${g.id})">✕</button>
+        </td>` : `<td><button class="btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="abrirModalGasto(${g.id})">✎</button></td>`}
+      </tr>`;
+    }).join('');
+  }
+
+  // Gastado este mes (suma en ARS, independiente de en qué moneda se cargó cada uno)
+  const hoy = new Date();
+  const mesActual = hoy.toISOString().slice(0, 7);
+  const totalMes = gastosCache
+    .filter(g => g.fecha && g.fecha.slice(0, 7) === mesActual && g.monto_ars != null)
+    .reduce((acc, g) => acc + Number(g.monto_ars), 0);
+  document.getElementById('gastosMes').textContent = '$ ' + Math.round(totalMes).toLocaleString('es-AR');
+  document.getElementById('gastosCampana').textContent = gastosCache[0]?.campana || '—';
+}
+
+function abrirModalGasto(id) {
+  const modal = document.getElementById('modalGasto');
+  const esEdicion = typeof id === 'number';
+  document.getElementById('modalGastoTitulo').textContent = esEdicion ? 'Editar gasto' : 'Cargar gasto';
+  document.getElementById('gId').value = esEdicion ? id : '';
+  document.getElementById('gastoError').textContent = '';
+  document.getElementById('gFoto').value = '';
+  document.getElementById('gFotoPreviewWrap').style.display = 'none';
+
+  if (esEdicion) {
+    const g = gastosCache.find(x => x.id === id);
+    if (!g) return;
+    document.getElementById('gFecha').value = g.fecha;
+    document.getElementById('gCampo').value = g.campo;
+    document.getElementById('gRubro').value = g.rubro_id;
+    document.getElementById('gCampana').value = g.campana;
+    document.getElementById('gCultivo').value = g.cultivo || '';
+    document.getElementById('gMonto').value = g.monto_original;
+    document.getElementById('gMoneda').value = g.moneda;
+    document.getElementById('gDescripcion').value = g.descripcion || '';
+    if (g.foto_url) {
+      document.getElementById('gFotoPreview').src = g.foto_url;
+      document.getElementById('gFotoPreviewWrap').style.display = 'block';
+    }
+  } else {
+    document.getElementById('gFecha').value = new Date().toISOString().split('T')[0];
+    document.getElementById('gCampo').selectedIndex = 0;
+    document.getElementById('gCampana').value = gastosCache[0]?.campana || '2026/27';
+    document.getElementById('gCultivo').value = '';
+    document.getElementById('gMonto').value = '';
+    document.getElementById('gMoneda').value = 'ARS';
+    document.getElementById('gDescripcion').value = '';
+  }
+  modal.style.display = 'flex';
+}
+
+function cerrarModalGasto() {
+  document.getElementById('modalGasto').style.display = 'none';
+}
+
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'gFoto' && e.target.files[0]) {
+    const url = URL.createObjectURL(e.target.files[0]);
+    document.getElementById('gFotoPreview').src = url;
+    document.getElementById('gFotoPreviewWrap').style.display = 'block';
+  }
+});
+
+async function obtenerMepHoy() {
+  const hoy = new Date();
+  const desde = new Date(hoy); desde.setDate(desde.getDate() - 7);
+  const fmt = d => d.toISOString().slice(0, 10);
+  try {
+    const url = `https://mercados.ambito.com/dolar/mep/historico-general/${fmt(desde)}/${fmt(hoy)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const valores = data
+      .map(row => Number(String(row[2]).replace(',', '.')))
+      .filter(v => Number.isFinite(v) && v > 0);
+    return valores.length ? valores[valores.length - 1] : null;
+  } catch {
+    return null;
+  }
+}
+
+// Comprime la foto a ~200KB antes de subirla (ver CLAUDE.md, módulo de carga con IA)
+async function comprimirImagen(file) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = URL.createObjectURL(file);
+  });
+  const MAX_LADO = 1280;
+  const escala = Math.min(1, MAX_LADO / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * escala);
+  canvas.height = Math.round(img.height * escala);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  let calidad = 0.82;
+  let blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', calidad));
+  while (blob.size > 220 * 1024 && calidad > 0.35) {
+    calidad -= 0.12;
+    blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', calidad));
+  }
+  return blob;
+}
+
+async function subirFoto(file) {
+  const blob = await comprimirImagen(file);
+  const nombre = `${currentUser.id}/${Date.now()}.jpg`;
+  const { error } = await sb.storage.from('facturas').upload(nombre, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return sb.storage.from('facturas').getPublicUrl(nombre).data.publicUrl;
+}
+
+async function guardarGasto() {
+  const errBox = document.getElementById('gastoError');
+  errBox.textContent = '';
+  const idVal = document.getElementById('gId').value;
+  const esEdicion = idVal !== '';
+
+  const fecha = document.getElementById('gFecha').value;
+  const campo = document.getElementById('gCampo').value;
+  const rubro_id = Number(document.getElementById('gRubro').value);
+  const campana = document.getElementById('gCampana').value.trim();
+  const cultivo = document.getElementById('gCultivo').value || null;
+  const monto = parseFloat(document.getElementById('gMonto').value);
+  const moneda = document.getElementById('gMoneda').value;
+  const descripcion = document.getElementById('gDescripcion').value.trim() || null;
+  const archivoFoto = document.getElementById('gFoto').files[0];
+
+  if (!fecha || !rubro_id || !monto || monto <= 0) {
+    errBox.textContent = 'Completá al menos fecha, rubro y monto.';
+    return;
+  }
+
+  const btn = document.getElementById('btnGuardarGasto');
+  btn.disabled = true;
+  btn.textContent = 'Guardando...';
+  try {
+    const mep = await obtenerMepHoy();
+    const monto_ars = moneda === 'ARS' ? monto : (mep ? monto * mep : null);
+    const monto_usd = moneda === 'USD' ? monto : (mep ? monto / mep : null);
+
+    let foto_url;
+    if (archivoFoto) foto_url = await subirFoto(archivoFoto);
+
+    const fila = {
+      fecha, campo, rubro_id, campana: campana || '2026/27', cultivo,
+      monto_original: monto, moneda, mep_dia: mep,
+      monto_ars: monto_ars != null ? Number(monto_ars.toFixed(2)) : null,
+      monto_usd: monto_usd != null ? Number(monto_usd.toFixed(2)) : null,
+      descripcion,
+    };
+    if (foto_url) fila.foto_url = foto_url;
+
+    let error;
+    if (esEdicion) {
+      ({ error } = await sb.from('gastos').update(fila).eq('id', Number(idVal)));
+    } else {
+      fila.created_by_email = currentUser.email;
+      ({ error } = await sb.from('gastos').insert(fila));
+    }
+    if (error) { errBox.textContent = 'No se pudo guardar: ' + error.message; return; }
+
+    cerrarModalGasto();
+    await sincronizarGastosDesdeDB();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✓ Guardar';
+  }
+}
+
+async function eliminarGasto(id) {
+  if (!confirm('¿Eliminar este gasto?')) return;
+  const { error } = await sb.from('gastos').delete().eq('id', id);
+  if (error) { alert('No se pudo eliminar: ' + error.message); return; }
+  await sincronizarGastosDesdeDB();
 }
 
 // ──────────────────────────────────────────
