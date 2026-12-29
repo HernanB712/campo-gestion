@@ -907,6 +907,10 @@ function editarMov(id) {
   document.getElementById('qPrecio').value = m.precio || '';
   document.getElementById('btnGuardarMov').textContent = '✓ Guardar cambios';
   document.getElementById('btnCancelarEdicionMov').style.display = '';
+
+  // El formulario vive en la pestaña Stock — si estábamos en Movimientos, hay que ir ahí para verlo
+  const btnStock = document.querySelector('nav button[onclick*="\'stock\'"]');
+  showPage('stock', btnStock);
   document.getElementById('cardAgregarMov').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
