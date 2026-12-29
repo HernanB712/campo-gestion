@@ -367,6 +367,7 @@
       <div class="form-group"><label style="color:var(--soja)">Soja USD/tn</label><input type="number" id="mSoja" placeholder="ej: 356.14" step="0.01"></div>
       <div class="form-group"><label style="color:var(--maiz)">Maíz USD/tn</label><input type="number" id="mMaiz" placeholder="ej: 173.66" step="0.01"></div>
       <div class="form-group"><label style="color:var(--girasol)">Girasol USD/tn</label><input type="number" id="mGirasol" placeholder="ej: 390.00" step="0.01"></div>
+      <div class="form-group"><label style="color:#a8b4c0">Trigo USD/tn</label><input type="number" id="mTrigo" placeholder="ej: 200.47" step="0.01"></div>
     </div>
     <div style="display:flex;gap:0.75rem;margin-top:1.5rem;">
       <button class="btn btn-primary" style="flex:1" onclick="guardarPreciosModal()">✓ Guardar y aplicar</button>
@@ -573,6 +574,7 @@
         <div class="form-group"><label>Soja USD/tn</label><input type="number" id="hSoja" placeholder="—" step="0.01"></div>
         <div class="form-group"><label>Maíz USD/tn</label><input type="number" id="hMaiz" placeholder="—" step="0.01"></div>
         <div class="form-group"><label>Girasol USD/tn</label><input type="number" id="hGirasol" placeholder="—" step="0.01"></div>
+        <div class="form-group"><label>Trigo USD/tn</label><input type="number" id="hTrigo" placeholder="—" step="0.01"></div>
         <div class="form-group" style="align-self:end"><button class="btn btn-primary" onclick="agregarPrecioHistorico()">+ Guardar</button></div>
       </div>
     </div>
@@ -600,7 +602,7 @@
       <h3>Tabla de precios registrados</h3>
       <table class="data-table">
         <thead>
-          <tr><th>Fecha</th><th>Soja USD/tn</th><th>Maíz USD/tn</th><th>Girasol USD/tn</th><th>Fuente</th><th id="thAccionesPrecio"></th></tr>
+          <tr><th>Fecha</th><th>Soja USD/tn</th><th>Maíz USD/tn</th><th>Girasol USD/tn</th><th>Trigo USD/tn</th><th>Fuente</th><th id="thAccionesPrecio"></th></tr>
         </thead>
         <tbody id="preciosBody"></tbody>
       </table>
@@ -670,6 +672,7 @@ function abrirCargaPrecios() {
     if (last.Soja)     document.getElementById('mSoja').value    = last.Soja;
     if (last['Maíz'])  document.getElementById('mMaiz').value    = last['Maíz'];
     if (last.Girasol)  document.getElementById('mGirasol').value = last.Girasol;
+    if (last.Trigo)    document.getElementById('mTrigo').value   = last.Trigo;
   }
 }
 
@@ -677,27 +680,30 @@ function cerrarModal() {
   document.getElementById('modalPrecios').style.display = 'none';
 }
 
-function guardarPreciosModal() {
+async function guardarPreciosModal() {
   const fecha   = document.getElementById('mFecha').value;
   const soja    = parseFloat(document.getElementById('mSoja').value)    || null;
   const maiz    = parseFloat(document.getElementById('mMaiz').value)    || null;
   const girasol = parseFloat(document.getElementById('mGirasol').value) || null;
+  const trigo   = parseFloat(document.getElementById('mTrigo').value)   || null;
   if (!fecha) { alert('Ingresá la fecha.'); return; }
-  if (!soja && !maiz && !girasol) { alert('Ingresá al menos un precio.'); return; }
+  if (!soja && !maiz && !girasol && !trigo) { alert('Ingresá al menos un precio.'); return; }
 
   livePrices.Soja    = soja;
   livePrices['Maíz'] = maiz;
   livePrices.Girasol = girasol;
+  livePrices.Trigo   = trigo;
   const p = fecha.split('-');
   livePrices.fecha = p[2] + '/' + p[1] + '/' + p[0];
   updatePricesBar();
 
   const hist = loadHistorico();
   const idx = hist.findIndex(h => h.fecha === fecha);
-  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, fuente: 'BCR' };
+  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, Trigo: trigo, fuente: 'BCR' };
   if (idx >= 0) hist[idx] = entry; else hist.push(entry);
   hist.sort((a,b) => a.fecha.localeCompare(b.fecha));
   saveHistorico(hist);
+  await guardarPrecioEnDB(entry);
 
   cerrarModal();
   renderStock();
@@ -891,6 +897,7 @@ async function onLogin() {
 
   aplicarPermisos();
   await sincronizarMovimientosDesdeDB();
+  await sincronizarHistoricoDesdeDB();
   await cargarRubros();
   await sincronizarGastosDesdeDB();
 }
@@ -918,6 +925,50 @@ async function sincronizarMovimientosDesdeDB() {
   if (document.getElementById('page-movimientos').classList.contains('active')) renderMovimientos();
 
   if (currentUser && currentUser.role === 'admin') comprobarMigracionPendiente(mapeados.length);
+}
+
+// ──────────────────────────────────────────
+// HISTÓRICO DE PRECIOS compartido (tabla precios_historico)
+// Las fuentes locales (seed del HTML, data/precios.json) siguen igual;
+// esto suma lo que Hernán carga a mano o importa de Excel, para que su
+// mamá también lo vea en su navegador — antes quedaba solo en el de él.
+// ──────────────────────────────────────────
+async function sincronizarHistoricoDesdeDB() {
+  const { data, error } = await sb.from('precios_historico').select('*').order('fecha');
+  if (error) { console.error('Error leyendo precios_historico:', error.message); return; }
+  if (!data.length) return;
+  const hist = loadHistorico();
+  const porFecha = Object.fromEntries(hist.map(h => [h.fecha, h]));
+  data.forEach(row => {
+    porFecha[row.fecha] = {
+      fecha: row.fecha, Soja: row.soja, 'Maíz': row.maiz, Girasol: row.girasol, Trigo: row.trigo,
+      fuente: row.fuente || 'BCR',
+    };
+  });
+  saveHistorico(Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha)));
+  if (document.getElementById('page-precios').classList.contains('active')) renderPrecios();
+}
+
+async function guardarPrecioEnDB(entry) {
+  const { error } = await sb.from('precios_historico').upsert({
+    fecha: entry.fecha, soja: entry.Soja, maiz: entry['Maíz'], girasol: entry.Girasol, trigo: entry.Trigo,
+    fuente: entry.fuente,
+  });
+  if (error) console.error('No se pudo guardar el precio en la base compartida:', error.message);
+}
+
+async function guardarPreciosEnDB(entries) {
+  const filas = entries.map(entry => ({
+    fecha: entry.fecha, soja: entry.Soja, maiz: entry['Maíz'], girasol: entry.Girasol, trigo: entry.Trigo,
+    fuente: entry.fuente,
+  }));
+  const { error } = await sb.from('precios_historico').upsert(filas);
+  if (error) console.error('No se pudo guardar el precio en la base compartida:', error.message);
+}
+
+async function eliminarPrecioEnDB(fecha) {
+  const { error } = await sb.from('precios_historico').delete().eq('fecha', fecha);
+  if (error) console.error('No se pudo borrar el precio de la base compartida:', error.message);
 }
 
 function comprobarMigracionPendiente(cantidadEnDB) {
@@ -1193,20 +1244,22 @@ async function eliminarGasto(id) {
 // ──────────────────────────────────────────
 // AGREGAR PRECIO HISTÓRICO MANUAL
 // ──────────────────────────────────────────
-function agregarPrecioHistorico() {
+async function agregarPrecioHistorico() {
   const fecha   = document.getElementById('hFecha').value;
   const soja    = parseFloat(document.getElementById('hSoja').value) || null;
   const maiz    = parseFloat(document.getElementById('hMaiz').value) || null;
   const girasol = parseFloat(document.getElementById('hGirasol').value) || null;
+  const trigo   = parseFloat(document.getElementById('hTrigo').value) || null;
   if (!fecha) { alert('Ingresá la fecha.'); return; }
   const hist = loadHistorico();
   const idx = hist.findIndex(h => h.fecha === fecha);
-  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, fuente: 'Manual' };
+  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, Trigo: trigo, fuente: 'Manual' };
   if (idx >= 0) hist[idx] = entry;
   else hist.push(entry);
   hist.sort((a,b) => a.fecha.localeCompare(b.fecha));
   saveHistorico(hist);
-  ['hSoja','hMaiz','hGirasol'].forEach(id => document.getElementById(id).value = '');
+  await guardarPrecioEnDB(entry);
+  ['hSoja','hMaiz','hGirasol','hTrigo'].forEach(id => document.getElementById(id).value = '');
   renderPrecios();
 }
 
@@ -1375,21 +1428,23 @@ function renderPrecios() {
     <td style="color:var(--soja)">${h.Soja != null ? h.Soja.toFixed(2) : '—'}</td>
     <td style="color:var(--maiz)">${h['Maíz'] != null ? h['Maíz'].toFixed(2) : '—'}</td>
     <td style="color:var(--girasol)">${h.Girasol != null ? h.Girasol.toFixed(2) : '—'}</td>
+    <td style="color:#a8b4c0">${h.Trigo != null ? h.Trigo.toFixed(2) : '—'}</td>
     <td style="color:var(--muted);font-size:0.75rem">${h.fuente || '—'}</td>
     ${esAdmin ? `<td><button class="btn btn-danger" onclick="eliminarPrecio('${h.fecha}')">✕</button></td>` : ''}
   </tr>`).join('');
   body.innerHTML = rows;
   if (hist.length > 60) {
-    body.innerHTML += `<tr><td colspan="${esAdmin ? 6 : 5}" style="text-align:center;color:var(--muted);font-size:0.8rem;padding:0.75rem">
+    body.innerHTML += `<tr><td colspan="${esAdmin ? 7 : 6}" style="text-align:center;color:var(--muted);font-size:0.8rem;padding:0.75rem">
       Mostrando los últimos 60 de ${hist.length} registros</td></tr>`;
   }
 
   buildChartFromHist();
 }
 
-function eliminarPrecio(fecha) {
+async function eliminarPrecio(fecha) {
   if (!confirm(`¿Eliminar precio del ${fecha}?`)) return;
   saveHistorico(loadHistorico().filter(h => h.fecha !== fecha));
+  await eliminarPrecioEnDB(fecha);
   renderPrecios();
 }
 
@@ -1821,6 +1876,9 @@ async function importarExcel() {
 
       const newHist = Object.values(histMap).sort((a, b) => a.fecha.localeCompare(b.fecha));
       saveHistorico(newHist);
+
+      const fechasImportadas = new Set(filas.map(f => f.fecha));
+      await guardarPreciosEnDB(newHist.filter(h => fechasImportadas.has(h.fecha)));
 
       status.textContent = `✓ ${importados} registros importados para ${cereal} (MEP diario real)`;
       status.style.color = 'var(--success)';
