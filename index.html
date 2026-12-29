@@ -216,6 +216,21 @@
   .rent-chip.neg { color: var(--danger); background: rgba(248,81,73,0.12); border: 1px solid rgba(248,81,73,0.3); }
   .table-wrap { overflow-x: auto; }
 
+  /* CALENDARIO */
+  .cal-scroll { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem; margin-bottom: 1.5rem; }
+  .cal-month { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; flex: 0 0 240px; }
+  .cal-month.es-actual { border-color: var(--gold); }
+  .cal-month-head { padding: 0.75rem 1.1rem; font-family: 'Playfair Display', serif; font-weight: 700; color: var(--text); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .cal-section { padding: 0.8rem 1.1rem; }
+  .cal-section + .cal-section { border-top: 1px solid var(--border); }
+  .cal-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.5rem; }
+  .cal-label.in { color: var(--success); }
+  .cal-label.out { color: var(--danger); }
+  .cal-line { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; color: var(--text); padding: 0.2rem 0; }
+  .cal-line .amt { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-empty { font-size: 0.75rem; color: var(--muted); font-style: italic; }
+  .cal-subtotal { display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 0.8rem; margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--border); }
+
   /* FORMS */
   .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; align-items: end; }
   .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -361,6 +376,7 @@
     <button onclick="showPage('movimientos', this)"><span class="full">Movimientos</span><span class="short">Mov.</span></button>
     <button onclick="showPage('precios', this)"><span class="full">Precios & Gráfico</span><span class="short">Precios</span></button>
     <button onclick="showPage('resultado', this)"><span class="full">Resultado</span><span class="short">Result.</span></button>
+    <button onclick="showPage('calendario', this)"><span class="full">Calendario</span><span class="short">Calend.</span></button>
   </nav>
 </header>
 
@@ -671,6 +687,49 @@
     </div>
   </div>
 
+  <!-- ═══════ CALENDARIO PAGE ═══════ -->
+  <div id="page-calendario" class="page">
+    <div class="section-title">Calendario de plata <small>entradas y salidas, mes a mes</small></div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:1.25rem;max-width:620px;line-height:1.5;">
+      Entradas y salidas se muestran cada una en su moneda (ventas en USD, gastos y vencimientos en ARS) para no inventar una conversión — sirve para ver qué se viene y decidir cuándo conviene vender.
+    </p>
+
+    <div class="card" id="cardAgregarVencimiento">
+      <h3>Agregar vencimiento</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Fecha</label><input type="date" id="vFecha"></div>
+        <div class="form-group"><label>Concepto</label>
+          <select id="vConcepto">
+            <option>Anticipo Ganancias</option>
+            <option>Bienes Personales</option>
+            <option>Inmobiliario rural</option>
+            <option>Otro</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Monto (ARS)</label><input type="number" id="vMonto" placeholder="0.00" min="0" step="0.01"></div>
+        <div class="form-group"><label>Obs. (opcional)</label><input type="text" id="vObs" placeholder="ej: 4ta cuota"></div>
+        <input type="hidden" id="vId">
+        <div class="form-group" style="align-self:end">
+          <button class="btn btn-primary" id="btnGuardarVenc" onclick="guardarVencimiento()">+ Agregar</button>
+          <button class="btn" id="btnCancelarVenc" style="display:none;background:var(--surface2);color:var(--muted);border:1px solid var(--border);margin-left:0.5rem;" onclick="cancelarEdicionVenc()">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cal-scroll" id="calScroll"></div>
+
+    <div class="card">
+      <h3>Vencimientos cargados</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Obs.</th><th id="thAccionesVenc"></th></tr></thead>
+          <tbody id="vencimientosBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="vencimientosEmpty" style="display:none">No hay vencimientos cargados todavía.</div>
+    </div>
+  </div>
+
 </main>
 
 <script>
@@ -718,6 +777,7 @@ function showPage(name, btn) {
   if (name === 'movimientos') renderMovimientos();
   if (name === 'precios')   renderPrecios();
   if (name === 'resultado') renderResultado();
+  if (name === 'calendario') renderCalendario();
 }
 
 // ──────────────────────────────────────────
@@ -1004,6 +1064,7 @@ async function onLogin() {
   await cargarRubros();
   await sincronizarGastosDesdeDB();
   await cargarConfigCampos();
+  await sincronizarVencimientosDesdeDB();
 }
 
 function aplicarPermisos() {
@@ -1456,6 +1517,143 @@ function renderResultado() {
 
   document.getElementById('resultadoFieldsRow').innerHTML = htmlCampos;
   renderComparacionCampanas(porRubro);
+}
+
+// ──────────────────────────────────────────
+// CALENDARIO DE PLATA (paso 7)
+// ──────────────────────────────────────────
+let vencimientosCache = [];
+let editandoVencId = null;
+
+async function sincronizarVencimientosDesdeDB() {
+  const { data, error } = await sb.from('vencimientos').select('*').order('fecha');
+  if (error) { console.error('Error leyendo vencimientos:', error.message); return; }
+  vencimientosCache = data;
+  if (document.getElementById('page-calendario').classList.contains('active')) renderCalendario();
+}
+
+async function guardarVencimiento() {
+  const fecha = document.getElementById('vFecha').value;
+  const concepto = document.getElementById('vConcepto').value;
+  const monto = parseFloat(document.getElementById('vMonto').value);
+  const obs = document.getElementById('vObs').value.trim() || null;
+  const idVal = document.getElementById('vId').value;
+
+  if (!fecha || !monto || monto <= 0) { alert('Completá fecha y monto.'); return; }
+
+  const fila = { fecha, concepto, monto, obs };
+  const { error } = idVal
+    ? await sb.from('vencimientos').update(fila).eq('id', idVal)
+    : await sb.from('vencimientos').insert(fila);
+  if (error) { alert('No se pudo guardar: ' + error.message); return; }
+
+  cancelarEdicionVenc();
+  await sincronizarVencimientosDesdeDB();
+}
+
+function editarVencimiento(id) {
+  const v = vencimientosCache.find(x => String(x.id) === String(id));
+  if (!v) { console.error('editarVencimiento: no encontrado', id, vencimientosCache); return; }
+  editandoVencId = v.id;
+  document.getElementById('vId').value = v.id;
+  document.getElementById('vFecha').value = v.fecha;
+  document.getElementById('vConcepto').value = v.concepto;
+  document.getElementById('vMonto').value = v.monto;
+  document.getElementById('vObs').value = v.obs || '';
+  document.getElementById('btnGuardarVenc').textContent = '✓ Guardar cambios';
+  document.getElementById('btnCancelarVenc').style.display = '';
+}
+
+function cancelarEdicionVenc() {
+  editandoVencId = null;
+  document.getElementById('vId').value = '';
+  document.getElementById('vFecha').value = '';
+  document.getElementById('vMonto').value = '';
+  document.getElementById('vObs').value = '';
+  document.getElementById('btnGuardarVenc').textContent = '+ Agregar';
+  document.getElementById('btnCancelarVenc').style.display = 'none';
+}
+
+async function eliminarVencimiento(id) {
+  if (!confirm('¿Eliminar este vencimiento?')) return;
+  const { error } = await sb.from('vencimientos').delete().eq('id', id);
+  if (error) { alert('No se pudo eliminar: ' + error.message); return; }
+  await sincronizarVencimientosDesdeDB();
+}
+
+const NOMBRES_MES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+function renderCalendario() {
+  const esAdmin = currentUser && currentUser.role === 'admin';
+  document.getElementById('cardAgregarVencimiento').style.display = esAdmin ? '' : 'none';
+  document.getElementById('thAccionesVenc').style.display = esAdmin ? '' : 'none';
+
+  // Tabla de vencimientos cargados
+  const body = document.getElementById('vencimientosBody');
+  const empty = document.getElementById('vencimientosEmpty');
+  const ordenados = [...vencimientosCache].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (!ordenados.length) { empty.style.display = 'block'; body.innerHTML = ''; }
+  else {
+    empty.style.display = 'none';
+    body.innerHTML = ordenados.map(v => `<tr>
+      <td>${v.fecha}</td>
+      <td>${v.concepto}</td>
+      <td style="font-family:'IBM Plex Mono',monospace">$ ${Number(v.monto).toLocaleString('es-AR')}</td>
+      <td>${v.obs || ''}</td>
+      ${esAdmin ? `<td style="display:flex;gap:0.4rem;">
+        <button class="btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="editarVencimiento(${v.id})">✎</button>
+        <button class="btn btn-danger" style="padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="eliminarVencimiento(${v.id})">✕</button>
+      </td>` : ''}
+    </tr>`).join('');
+  }
+
+  // Grilla de meses: 1 mes atrás + actual + 4 adelante
+  const hoy = new Date();
+  const movs = loadMovimientos();
+  const colorMap = { 'Soja':'soja','Maíz':'maiz','Girasol':'girasol','Trigo':'trigo' };
+  const meses = [];
+  for (let i = -1; i <= 4; i++) {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() + i, 1);
+    meses.push({ clave: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`, anio: d.getFullYear(), mes: d.getMonth() });
+  }
+
+  const claveActual = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
+
+  document.getElementById('calScroll').innerHTML = meses.map(({ clave, anio, mes }) => {
+    const ventasMes = movs.filter(m => m.tipo === 'Venta' && m.fecha && m.fecha.slice(0,7) === clave && m.precio != null);
+    const totalUsd = ventasMes.reduce((acc, m) => acc + m.cantidad * m.precio, 0);
+
+    const gastosMes = gastosCache.filter(g => g.fecha && g.fecha.slice(0,7) === clave && g.monto_ars != null);
+    const vencMes = vencimientosCache.filter(v => v.fecha && v.fecha.slice(0,7) === clave);
+    const totalArs = gastosMes.reduce((acc, g) => acc + Number(g.monto_ars), 0)
+      + vencMes.reduce((acc, v) => acc + Number(v.monto), 0);
+
+    const lineasEntradas = ventasMes.length
+      ? ventasMes.map(m => `<div class="cal-line"><span><span class="badge badge-${colorMap[m.cereal]}">${m.cereal}</span> ${m.cantidad.toFixed(1)} tn</span><span class="amt">USD ${Math.round(m.cantidad*m.precio).toLocaleString('es-AR')}</span></div>`).join('')
+      : '<div class="cal-empty">— sin ventas —</div>';
+
+    const porRubroCal = Object.fromEntries(rubrosCache.map(r => [r.id, r]));
+    const lineasSalidas = (gastosMes.length || vencMes.length)
+      ? [
+          ...gastosMes.map(g => `<div class="cal-line"><span>${porRubroCal[g.rubro_id]?.nombre || 'Gasto'}</span><span class="amt">$ ${Math.round(g.monto_ars).toLocaleString('es-AR')}</span></div>`),
+          ...vencMes.map(v => `<div class="cal-line"><span>${v.concepto}</span><span class="amt">$ ${Math.round(v.monto).toLocaleString('es-AR')}</span></div>`),
+        ].join('')
+      : '<div class="cal-empty">— sin salidas —</div>';
+
+    return `<div class="cal-month ${clave === claveActual ? 'es-actual' : ''}">
+      <div class="cal-month-head">${NOMBRES_MES[mes]} ${anio}</div>
+      <div class="cal-section">
+        <div class="cal-label in">Entradas</div>
+        ${lineasEntradas}
+        ${ventasMes.length ? `<div class="cal-subtotal"><span>Total</span><span>USD ${Math.round(totalUsd).toLocaleString('es-AR')}</span></div>` : ''}
+      </div>
+      <div class="cal-section">
+        <div class="cal-label out">Salidas</div>
+        ${lineasSalidas}
+        ${(gastosMes.length || vencMes.length) ? `<div class="cal-subtotal"><span>Total</span><span>$ ${Math.round(totalArs).toLocaleString('es-AR')}</span></div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function renderComparacionCampanas(porRubro) {
