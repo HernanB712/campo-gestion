@@ -15,6 +15,12 @@ create table if not exists profiles (
 
 alter table profiles enable row level security;
 
+-- Permiso de base de Postgres (ademas de las politicas de RLS de abajo):
+-- sin esto, Postgres rechaza con "permission denied" aunque la politica
+-- de RLS diga que si. El error que da es: code 42501.
+grant usage on schema public to authenticated;
+grant select on public.profiles to authenticated;
+
 create policy "profiles: cualquier usuario logueado puede verlas"
   on profiles for select
   to authenticated
@@ -50,6 +56,8 @@ create table if not exists movimientos (
 );
 
 alter table movimientos enable row level security;
+
+grant select, insert, update, delete on public.movimientos to authenticated;
 
 create policy "movimientos: lectura para cualquier usuario logueado"
   on movimientos for select
