@@ -109,6 +109,15 @@ Deno.serve(async (req: Request) => {
       datos.campo_sugerido = "General";
     }
 
+    // Si el dictado dice explícitamente "pesos" o "dólares", se toma esa
+    // moneda directo, sin depender de que la IA lo interprete -- en
+    // Argentina nadie dice "ARS" ni "pesos argentinos" en voz alta.
+    if (datos && !datos.moneda && texto_dictado) {
+      const t = texto_dictado.toLowerCase();
+      if (/\bpesos?\b/.test(t)) datos.moneda = "ARS";
+      else if (/\bd[óo]lares?\b/.test(t) || /\busd\b/.test(t)) datos.moneda = "USD";
+    }
+
     return new Response(JSON.stringify({ datos }), {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
