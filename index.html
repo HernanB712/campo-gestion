@@ -1463,15 +1463,14 @@ function dictarGasto() {
   reconocimientoVoz = new Reconocedor();
   reconocimientoVoz.lang = 'es-AR';
   reconocimientoVoz.interimResults = false;
-  reconocimientoVoz.continuous = true;
   btn.textContent = '🎤 Escuchando...';
   btn.disabled = true;
-  let transcriptoAcumulado = '';
 
   reconocimientoVoz.onresult = (e) => {
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) transcriptoAcumulado += e.results[i][0].transcript + ' ';
-    }
+    textoDictadoGasto = e.results[0][0].transcript;
+    btn.textContent = '🎤 Dictar';
+    btn.disabled = false;
+    analizarGastoConIA();
   };
   reconocimientoVoz.onerror = () => {
     btn.textContent = '🎤 Dictar';
@@ -1481,8 +1480,6 @@ function dictarGasto() {
   reconocimientoVoz.onend = () => {
     btn.textContent = '🎤 Dictar';
     btn.disabled = false;
-    textoDictadoGasto = transcriptoAcumulado.trim();
-    if (textoDictadoGasto) analizarGastoConIA();
   };
   reconocimientoVoz.start();
 }
