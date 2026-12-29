@@ -578,6 +578,7 @@
             <th>Cantidad (tn)</th>
             <th>USD/tn</th>
             <th>Total USD</th>
+            <th>Total ARS</th>
             <th>Obs.</th>
             <th id="thAccionesMov"></th>
           </tr>
@@ -691,7 +692,7 @@
   <div id="page-calendario" class="page">
     <div class="section-title">Calendario de plata <small>entradas y salidas, mes a mes</small></div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:1.25rem;max-width:620px;line-height:1.5;">
-      Entradas y salidas se muestran cada una en su moneda (ventas en USD, gastos y vencimientos en ARS) para no inventar una conversión — sirve para ver qué se viene y decidir cuándo conviene vender.
+      Todo convertido a pesos para poder sumarlo: las ventas usan el dólar MEP del día exacto en que se vendió (no el de hoy), para no inventar un número. El dólar de cada venta se busca solo, la primera vez que entrás después de cargarla.
     </p>
 
     <div class="card" id="cardAgregarVencimiento">
@@ -943,7 +944,14 @@ async function guardarMovimiento() {
     alert('Completá al menos fecha y cantidad.');
     return;
   }
-  const fila = { fecha, cereal, tipo, acopio, campo, campana, cantidad, precio };
+
+  let mep_dia = null, monto_ars = null;
+  if (precio != null) {
+    mep_dia = await obtenerMepParaFecha(fecha);
+    if (mep_dia) monto_ars = Number((cantidad * precio * mep_dia).toFixed(2));
+  }
+
+  const fila = { fecha, cereal, tipo, acopio, campo, campana, cantidad, precio, mep_dia, monto_ars };
   const { error } = editandoMovId
     ? await sb.from('movimientos').update(fila).eq('id', editandoMovId)
     : await sb.from('movimientos').insert(fila);
@@ -1009,6 +1017,7 @@ function renderMovimientos() {
       <td>${m.cantidad.toFixed(2)}</td>
       <td>${m.precio ? m.precio.toFixed(2) : '—'}</td>
       <td>${m.precio ? 'USD ' + Number(total).toLocaleString('es') : '—'}</td>
+      <td>${m.monto_ars != null ? '$ ' + Math.round(m.monto_ars).toLocaleString('es-AR') : '—'}</td>
       <td>${m.obs || ''}</td>
       ${esAdmin ? `<td style="display:flex;gap:0.4rem;">
         <button class="btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="editarMov(${m.id})">✎</button>
@@ -1083,13 +1092,38 @@ async function sincronizarMovimientosDesdeDB() {
   const mapeados = data.map(m => ({
     id: m.id, fecha: m.fecha, cereal: m.cereal, tipo: m.tipo, acopio: m.acopio,
     campo: m.campo, campana: m.campana, cantidad: Number(m.cantidad), precio: m.precio != null ? Number(m.precio) : null,
+    mep_dia: m.mep_dia != null ? Number(m.mep_dia) : null, monto_ars: m.monto_ars != null ? Number(m.monto_ars) : null,
     obs: m.obs || '',
   }));
   saveMovimientos(mapeados);
   renderStock();
   if (document.getElementById('page-movimientos').classList.contains('active')) renderMovimientos();
 
-  if (currentUser && currentUser.role === 'admin') comprobarMigracionPendiente(mapeados.length);
+  if (currentUser && currentUser.role === 'admin') {
+    comprobarMigracionPendiente(mapeados.length);
+    backfillMepMovimientos(mapeados);
+  }
+}
+
+// Completa el equivalente en pesos de movimientos viejos que ya tenían
+// precio en USD pero se cargaron antes de que existiera esta conversión.
+let backfillMepEnCurso = false;
+async function backfillMepMovimientos(mapeados) {
+  if (backfillMepEnCurso) return;
+  const faltantes = mapeados.filter(m => m.precio != null && m.monto_ars == null);
+  if (!faltantes.length) return;
+  backfillMepEnCurso = true;
+  try {
+    for (const m of faltantes) {
+      const mep_dia = await obtenerMepParaFecha(m.fecha);
+      if (!mep_dia) continue;
+      const monto_ars = Number((m.cantidad * m.precio * mep_dia).toFixed(2));
+      await sb.from('movimientos').update({ mep_dia, monto_ars }).eq('id', m.id);
+    }
+    await sincronizarMovimientosDesdeDB();
+  } finally {
+    backfillMepEnCurso = false;
+  }
 }
 
 // ──────────────────────────────────────────
@@ -1290,6 +1324,43 @@ document.addEventListener('change', (e) => {
     document.getElementById('gFotoPreviewWrap').style.display = 'block';
   }
 });
+
+function ddmmyyyyAIso(s) {
+  const m = String(s).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return null;
+  const [, dd, mm, yyyy] = m;
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+// MEP del día exacto de una fecha pasada (no "hoy") — con fallback al día hábil
+// más cercano, para poder convertir ventas viejas a pesos sin inventar nada.
+async function obtenerMepParaFecha(fechaISO) {
+  try {
+    const objetivo = new Date(fechaISO + 'T00:00:00');
+    const desde = new Date(objetivo); desde.setDate(desde.getDate() - 10);
+    const hasta = new Date(objetivo); hasta.setDate(hasta.getDate() + 3);
+    const hoy = new Date();
+    if (hasta > hoy) hasta.setTime(hoy.getTime());
+    const fmt = d => d.toISOString().slice(0, 10);
+    const url = `https://mercados.ambito.com/dolar/mep/historico-general/${fmt(desde)}/${fmt(hasta)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const mapa = {};
+    for (const row of data) {
+      if (!Array.isArray(row) || row.length < 3) continue;
+      const f = ddmmyyyyAIso(row[0]);
+      const v = Number(String(row[2]).replace(',', '.'));
+      if (f && Number.isFinite(v) && v > 0) mapa[f] = v;
+    }
+    if (mapa[fechaISO]) return mapa[fechaISO];
+    const anteriores = Object.keys(mapa).filter(f => f <= fechaISO).sort();
+    if (anteriores.length) return mapa[anteriores[anteriores.length - 1]];
+    const siguientes = Object.keys(mapa).filter(f => f >= fechaISO).sort();
+    return siguientes.length ? mapa[siguientes[0]] : null;
+  } catch {
+    return null;
+  }
+}
 
 async function obtenerMepHoy() {
   const hoy = new Date();
@@ -1619,20 +1690,25 @@ function renderCalendario() {
 
   const claveActual = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
 
+  const porRubroCal = Object.fromEntries(rubrosCache.map(r => [r.id, r]));
+
   document.getElementById('calScroll').innerHTML = meses.map(({ clave, anio, mes }) => {
     const ventasMes = movs.filter(m => m.tipo === 'Venta' && m.fecha && m.fecha.slice(0,7) === clave && m.precio != null);
     const totalUsd = ventasMes.reduce((acc, m) => acc + m.cantidad * m.precio, 0);
+    const totalVentasArs = ventasMes.reduce((acc, m) => acc + (m.monto_ars || 0), 0);
+    const faltaMep = ventasMes.some(m => m.monto_ars == null);
 
     const gastosMes = gastosCache.filter(g => g.fecha && g.fecha.slice(0,7) === clave && g.monto_ars != null);
     const vencMes = vencimientosCache.filter(v => v.fecha && v.fecha.slice(0,7) === clave);
-    const totalArs = gastosMes.reduce((acc, g) => acc + Number(g.monto_ars), 0)
+    const totalSalidasArs = gastosMes.reduce((acc, g) => acc + Number(g.monto_ars), 0)
       + vencMes.reduce((acc, v) => acc + Number(v.monto), 0);
 
+    const netoArs = totalVentasArs - totalSalidasArs;
+
     const lineasEntradas = ventasMes.length
-      ? ventasMes.map(m => `<div class="cal-line"><span><span class="badge badge-${colorMap[m.cereal]}">${m.cereal}</span> ${m.cantidad.toFixed(1)} tn</span><span class="amt">USD ${Math.round(m.cantidad*m.precio).toLocaleString('es-AR')}</span></div>`).join('')
+      ? ventasMes.map(m => `<div class="cal-line"><span><span class="badge badge-${colorMap[m.cereal]}">${m.cereal}</span> ${m.cantidad.toFixed(1)} tn</span><span class="amt">${m.monto_ars != null ? '$ ' + Math.round(m.monto_ars).toLocaleString('es-AR') : '—'} <span style="color:var(--muted)">(USD ${Math.round(m.cantidad*m.precio).toLocaleString('es-AR')})</span></span></div>`).join('')
       : '<div class="cal-empty">— sin ventas —</div>';
 
-    const porRubroCal = Object.fromEntries(rubrosCache.map(r => [r.id, r]));
     const lineasSalidas = (gastosMes.length || vencMes.length)
       ? [
           ...gastosMes.map(g => `<div class="cal-line"><span>${porRubroCal[g.rubro_id]?.nombre || 'Gasto'}</span><span class="amt">$ ${Math.round(g.monto_ars).toLocaleString('es-AR')}</span></div>`),
@@ -1645,12 +1721,18 @@ function renderCalendario() {
       <div class="cal-section">
         <div class="cal-label in">Entradas</div>
         ${lineasEntradas}
-        ${ventasMes.length ? `<div class="cal-subtotal"><span>Total</span><span>USD ${Math.round(totalUsd).toLocaleString('es-AR')}</span></div>` : ''}
+        ${ventasMes.length ? `<div class="cal-subtotal"><span>Total</span><span>$ ${Math.round(totalVentasArs).toLocaleString('es-AR')}</span></div>` : ''}
+        ${faltaMep ? `<div class="cal-empty" style="margin-top:0.3rem">(falta el dólar de algún día, actualiza solo)</div>` : ''}
       </div>
       <div class="cal-section">
         <div class="cal-label out">Salidas</div>
         ${lineasSalidas}
-        ${(gastosMes.length || vencMes.length) ? `<div class="cal-subtotal"><span>Total</span><span>$ ${Math.round(totalArs).toLocaleString('es-AR')}</span></div>` : ''}
+        ${(gastosMes.length || vencMes.length) ? `<div class="cal-subtotal"><span>Total</span><span>$ ${Math.round(totalSalidasArs).toLocaleString('es-AR')}</span></div>` : ''}
+      </div>
+      <div class="cal-section">
+        <div class="cal-subtotal" style="border-top:none;padding-top:0;margin-top:0;">
+          <span>Neto del mes</span><span style="color:${netoArs >= 0 ? 'var(--success)' : 'var(--danger)'}">$ ${Math.round(netoArs).toLocaleString('es-AR')}</span>
+        </div>
       </div>
     </div>`;
   }).join('');
