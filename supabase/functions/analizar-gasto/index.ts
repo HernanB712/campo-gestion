@@ -101,6 +101,14 @@ Deno.serve(async (req: Request) => {
     const textBlock = response.content.find((b) => b.type === "text");
     const datos = textBlock && "text" in textBlock ? JSON.parse(textBlock.text) : null;
 
+    // Vehículos (combustible, mantenimiento, seguro, etc.) son gastos de la
+    // empresa en general, no de un campo puntual -- no cambian si cambia el
+    // vehículo. Si la IA no detectó un campo explícito en el texto, se asume
+    // "General" sin que haga falta aclararlo cada vez.
+    if (datos && datos.rubro_sugerido === "Vehículos" && !datos.campo_sugerido && listaCampos.includes("General")) {
+      datos.campo_sugerido = "General";
+    }
+
     return new Response(JSON.stringify({ datos }), {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
