@@ -92,6 +92,13 @@ Pasar de "HTML en mi compu" a una app web instalable (PWA) que:
 
 En cada paso: mostrar el resultado, probarlo, y recién ahí pasar al siguiente. Al cerrar cada sesión, actualizar este archivo con el estado y lo que queda pendiente.
 
+## Pendiente de la mamá de Hernán
+Lista viva: cada vez que surge un dato que solo lo tiene ella, se agrega acá. Hernán se la manda cuando junta varias.
+- [ ] Actividad real de la campaña desde mayo 2026 hasta hoy: cosechas y ventas que no están cargadas en ningún lado (el último movimiento registrado es del 08/05/2026).
+- [ ] Hectáreas de **Campo chico** y de **Campo grande** (para el paso 6, resultado por campo).
+- [ ] Quintales de soja por hectárea que se pagan de alquiler en la zona (para comparar contra alquilar, paso 6).
+- [ ] Confirmar que "Campo chico" y "Campo grande" son los nombres/la forma de identificarlos que ella también reconoce (ya están así en la app, pero conviene chequear que no haya otra forma más clara de nombrarlos o identificarlos, por ej. por partido/localidad).
+
 ## Estado
 - [x] Paso 1 — listo. Boceto visual aprobado por Hernán (`boceto_celular.html` y `boceto_compu.html`, publicados también como Artifacts). Mantienen la estética oscura, tipografías y espiga dorada de la app actual.
 - [x] Repositorio creado: `github.com/HernanB712/campo-gestion`, público. **Importante**: se excluyó a propósito `PROYECTO_RESUMEN.md` (vía `.gitignore`, queda solo local) y se sacó del HTML un seed hardcodeado con movimientos reales (cosechas/ventas reales de ATS) porque el repo es público — no debe volver a cargarse ahí info real de stock/ventas.
