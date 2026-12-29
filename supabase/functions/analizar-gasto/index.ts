@@ -56,18 +56,26 @@ Deno.serve(async (req: Request) => {
         `Si el monto que se ve es muy distinto de lo que parecería razonable, o hay algo ambiguo, avisalo igual en "aviso".`,
     });
 
+    // Anthropic structured outputs no acepta "type": ["string","null"] (eso dio
+    // el error "Enum value ... does not match declared type") -- un campo
+    // opcional se expresa como anyOf: [{...}, {type:"null"}].
+    const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: "null" }] });
+    const enumONull = (valores: string[]) => valores.length
+      ? nullable({ type: "string", enum: valores })
+      : nullable({ type: "string" });
+
     const schema = {
       type: "object",
       properties: {
-        fecha: { type: ["string", "null"], description: "Fecha del gasto en formato YYYY-MM-DD" },
-        monto: { type: ["number", "null"], description: "Monto numérico, sin símbolo de moneda" },
-        moneda: { type: ["string", "null"], enum: ["ARS", "USD", null] },
-        proveedor: { type: ["string", "null"] },
-        descripcion_sugerida: { type: ["string", "null"], description: "Descripción corta, ej: Gasoil camioneta" },
-        rubro_sugerido: { type: ["string", "null"], enum: [...listaRubros, null] },
-        campo_sugerido: { type: ["string", "null"], enum: [...listaCampos, null] },
+        fecha: nullable({ type: "string", description: "Fecha del gasto en formato YYYY-MM-DD" }),
+        monto: nullable({ type: "number", description: "Monto numérico, sin símbolo de moneda" }),
+        moneda: nullable({ type: "string", enum: ["ARS", "USD"] }),
+        proveedor: nullable({ type: "string" }),
+        descripcion_sugerida: nullable({ type: "string", description: "Descripción corta, ej: Gasoil camioneta" }),
+        rubro_sugerido: enumONull(listaRubros),
+        campo_sugerido: enumONull(listaCampos),
         confianza: { type: "string", enum: ["alta", "media", "baja"] },
-        aviso: { type: ["string", "null"], description: "Aviso en castellano para el usuario, o null si no hay nada que avisar" },
+        aviso: nullable({ type: "string", description: "Aviso en castellano para el usuario, o null si no hay nada que avisar" }),
       },
       required: [
         "fecha", "monto", "moneda", "proveedor", "descripcion_sugerida",
