@@ -382,7 +382,7 @@
 </div>
 
 <header>
-  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.2</span></div>
+  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.3</span></div>
   <nav>
     <button class="active" onclick="showPage('stock', this)"><span class="full">Stock</span><span class="short">Stock</span></button>
     <button onclick="showPage('gastos', this)"><span class="full">Gastos</span><span class="short">Gastos</span></button>
@@ -1619,6 +1619,8 @@ async function guardarGasto() {
 
     cerrarModalGasto();
     await sincronizarGastosDesdeDB();
+  } catch (err) {
+    errBox.textContent = 'No se pudo guardar: ' + (err && err.message ? err.message : err);
   } finally {
     btn.disabled = false;
     btn.textContent = '✓ Guardar';
