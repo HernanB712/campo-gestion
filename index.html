@@ -382,7 +382,7 @@
 </div>
 
 <header>
-  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.6</span></div>
+  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.7</span></div>
   <nav>
     <button class="active" onclick="showPage('stock', this)"><span class="full">Stock</span><span class="short">Stock</span></button>
     <button onclick="showPage('gastos', this)"><span class="full">Gastos</span><span class="short">Gastos</span></button>
@@ -572,7 +572,8 @@
           <label>Foto de factura (opcional)</label>
           <input type="file" id="gFoto" accept="image/*">
           <div id="gFotoPreviewWrap" style="display:none;margin-top:0.5rem;">
-            <img id="gFotoPreview" style="max-width:100%;max-height:140px;border-radius:8px;">
+            <img id="gFotoPreview" style="max-width:100%;max-height:140px;border-radius:8px;cursor:zoom-in;" onclick="abrirLightboxFoto(this.src)">
+            <div style="font-size:0.72rem;color:var(--muted);margin-top:0.3rem;">Tocá la foto para verla grande y comparar los datos.</div>
           </div>
         </div>
       </div>
@@ -582,6 +583,13 @@
         <button class="btn" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)" onclick="cerrarModalGasto()">Cancelar</button>
       </div>
     </div>
+  </div>
+
+  <!-- LIGHTBOX: ver foto de factura en grande con zoom/pan -->
+  <div id="lightboxFoto" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:3000;align-items:center;justify-content:center;overflow:hidden;touch-action:none;" onclick="if(event.target===this) cerrarLightboxFoto()">
+    <button type="button" onclick="cerrarLightboxFoto()" style="position:absolute;top:1rem;right:1rem;z-index:3001;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:999px;width:2.4rem;height:2.4rem;font-size:1.1rem;cursor:pointer;">✕</button>
+    <div style="position:absolute;top:1rem;left:1rem;z-index:3001;font-size:0.72rem;color:var(--muted);background:rgba(0,0,0,0.5);padding:0.3rem 0.6rem;border-radius:999px;">Pellizcá para hacer zoom · doble toque para resetear</div>
+    <img id="lightboxFotoImg" style="max-width:100%;max-height:100%;user-select:none;-webkit-user-drag:none;transform-origin:0 0;">
   </div>
 
   <!-- ═══════ MOVIMIENTOS PAGE ═══════ -->
@@ -1351,6 +1359,98 @@ function abrirModalGasto(id) {
 function cerrarModalGasto() {
   document.getElementById('modalGasto').style.display = 'none';
 }
+
+// ──────────────────────────────────────────
+// LIGHTBOX de la foto de factura: zoom (pellizco) y pan (arrastre),
+// para poder comparar los datos de la factura contra el formulario.
+// ──────────────────────────────────────────
+const lbEstado = { escala: 1, tx: 0, ty: 0, punteros: new Map(), distanciaInicial: 0, escalaInicial: 1 };
+
+function lbAplicarTransform() {
+  const img = document.getElementById('lightboxFotoImg');
+  img.style.transform = `translate(${lbEstado.tx}px, ${lbEstado.ty}px) scale(${lbEstado.escala})`;
+}
+
+function lbReset() {
+  lbEstado.escala = 1;
+  lbEstado.tx = 0;
+  lbEstado.ty = 0;
+  lbAplicarTransform();
+}
+
+function abrirLightboxFoto(src) {
+  if (!src) return;
+  document.getElementById('lightboxFotoImg').src = src;
+  lbReset();
+  document.getElementById('lightboxFoto').style.display = 'flex';
+}
+
+function cerrarLightboxFoto() {
+  document.getElementById('lightboxFoto').style.display = 'none';
+  lbEstado.punteros.clear();
+}
+
+function lbDistancia(pts) {
+  const [a, b] = pts;
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+(function initLightboxGestos() {
+  const overlay = document.getElementById('lightboxFoto');
+  const img = document.getElementById('lightboxFotoImg');
+  let ultimoPunto = null;
+
+  img.addEventListener('pointerdown', (e) => {
+    img.setPointerCapture(e.pointerId);
+    lbEstado.punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (lbEstado.punteros.size === 1) {
+      ultimoPunto = { x: e.clientX, y: e.clientY };
+    } else if (lbEstado.punteros.size === 2) {
+      const pts = [...lbEstado.punteros.values()];
+      lbEstado.distanciaInicial = lbDistancia(pts);
+      lbEstado.escalaInicial = lbEstado.escala;
+    }
+  });
+
+  img.addEventListener('pointermove', (e) => {
+    if (!lbEstado.punteros.has(e.pointerId)) return;
+    lbEstado.punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (lbEstado.punteros.size === 2) {
+      const pts = [...lbEstado.punteros.values()];
+      const distancia = lbDistancia(pts);
+      if (lbEstado.distanciaInicial > 0) {
+        lbEstado.escala = Math.min(6, Math.max(1, lbEstado.escalaInicial * (distancia / lbEstado.distanciaInicial)));
+        lbAplicarTransform();
+      }
+    } else if (lbEstado.punteros.size === 1 && lbEstado.escala > 1 && ultimoPunto) {
+      lbEstado.tx += e.clientX - ultimoPunto.x;
+      lbEstado.ty += e.clientY - ultimoPunto.y;
+      ultimoPunto = { x: e.clientX, y: e.clientY };
+      lbAplicarTransform();
+    }
+  });
+
+  const soltar = (e) => {
+    lbEstado.punteros.delete(e.pointerId);
+    if (lbEstado.punteros.size === 1) {
+      ultimoPunto = [...lbEstado.punteros.values()][0];
+    }
+    if (lbEstado.escala < 1) lbReset();
+  };
+  img.addEventListener('pointerup', soltar);
+  img.addEventListener('pointercancel', soltar);
+
+  img.addEventListener('dblclick', lbReset);
+  img.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    lbEstado.escala = Math.min(6, Math.max(1, lbEstado.escala - e.deltaY * 0.0015));
+    if (lbEstado.escala <= 1) { lbReset(); return; }
+    lbAplicarTransform();
+  }, { passive: false });
+
+  overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarLightboxFoto(); });
+})();
 
 document.addEventListener('change', (e) => {
   if (e.target && e.target.id === 'gFoto' && e.target.files[0]) {
