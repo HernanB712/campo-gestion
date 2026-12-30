@@ -382,7 +382,7 @@
 </div>
 
 <header>
-  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.8</span></div>
+  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.9</span></div>
   <nav>
     <button class="active" onclick="showPage('stock', this)"><span class="full">Stock</span><span class="short">Stock</span></button>
     <button onclick="showPage('gastos', this)"><span class="full">Gastos</span><span class="short">Gastos</span></button>
@@ -672,9 +672,9 @@
         <button class="chart-toggle on trigo"   id="tog-trigo"   onclick="toggleCereal('trigo')">● Trigo</button>
         <button class="chart-toggle on stock"   id="tog-stock"   onclick="toggleStock(this)">◆ Stock</button>
         <div style="margin-left:auto;display:flex;gap:0.4rem;">
-          <button class="chart-toggle on stock" id="per-3m" onclick="setPeriodo('3m')">3M</button>
-          <button class="chart-toggle on stock" id="per-6m" onclick="setPeriodo('6m')">6M</button>
-          <button class="chart-toggle on stock" id="per-1a" onclick="setPeriodo('1a')">1A</button>
+          <button class="chart-toggle" id="per-3m" onclick="setPeriodo('3m')">3M</button>
+          <button class="chart-toggle" id="per-6m" onclick="setPeriodo('6m')">6M</button>
+          <button class="chart-toggle" id="per-1a" onclick="setPeriodo('1a')">1A</button>
           <button class="chart-toggle on stock" id="per-2a" onclick="setPeriodo('2a')">2A</button>
           <button class="chart-toggle" id="per-5a" onclick="setPeriodo('5a')">5A</button>
         </div>
@@ -2272,7 +2272,9 @@ function renderPrecios() {
       Mostrando los últimos 60 de ${hist.length} registros</td></tr>`;
   }
 
-  buildChartFromHist();
+  // setPeriodo (no buildChartFromHist directo) para que los botones de
+  // período siempre queden sincronizados con lo que se está mostrando.
+  setPeriodo(periodoActual);
 }
 
 async function eliminarPrecio(fecha) {

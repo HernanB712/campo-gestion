@@ -31,10 +31,16 @@ function textoCelda(td) {
 
 function parsePrecioArs(txt) {
   const t = txt.trim();
-  if (!t || /S\/C/i.test(t)) return null;
+  // "S/C" (sin cotización) y "S/E" son los códigos que usa la BCR para "sin
+  // dato" ese día -- hay que tratarlos como null, nunca como precio.
+  if (!t || /^S\/[A-ZÁÉÍÓÚ]+$/i.test(t)) return null;
   const limpio = t.replace(/[^0-9,.-]/g, "").replace(/\./g, "").replace(",", ".");
+  // Red de seguridad: si no quedó ningún dígito después de limpiar (un
+  // código de "sin dato" que no reconocíamos), Number("") da 0 -- nunca
+  // hay que guardar un precio en 0, mejor dejarlo vacío.
+  if (!limpio) return null;
   const n = Number(limpio);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function filasDeTabla(html) {

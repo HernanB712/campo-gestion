@@ -12586,55 +12586,17 @@
       }
     },
     "2023-12-11": {
-      "soja": {
-        "ars_tn": 0,
-        "mep": 462.4,
-        "usd_tn": 0,
-        "estimado": false
-      },
       "trigo": {
         "ars_tn": 130000,
         "mep": 462.4,
         "usd_tn": 281.14,
         "estimado": true
       },
-      "maiz": {
-        "ars_tn": 0,
-        "mep": 462.4,
-        "usd_tn": 0,
-        "estimado": false
-      },
       "girasol": {
         "ars_tn": 160000,
         "mep": 462.4,
         "usd_tn": 346.02,
         "estimado": true
-      }
-    },
-    "2023-12-12": {
-      "soja": {
-        "ars_tn": 0,
-        "mep": 587.57,
-        "usd_tn": 0,
-        "estimado": false
-      },
-      "trigo": {
-        "ars_tn": 0,
-        "mep": 587.57,
-        "usd_tn": 0,
-        "estimado": false
-      },
-      "maiz": {
-        "ars_tn": 0,
-        "mep": 587.57,
-        "usd_tn": 0,
-        "estimado": false
-      },
-      "girasol": {
-        "ars_tn": 0,
-        "mep": 587.57,
-        "usd_tn": 0,
-        "estimado": false
       }
     },
     "2023-12-13": {
@@ -19732,32 +19694,6 @@
         "ars_tn": 355000,
         "mep": 1072.86,
         "usd_tn": 330.89,
-        "estimado": false
-      }
-    },
-    "2025-01-24": {
-      "soja": {
-        "ars_tn": 0,
-        "mep": 1075.78,
-        "usd_tn": 0,
-        "estimado": false
-      },
-      "trigo": {
-        "ars_tn": 0,
-        "mep": 1075.78,
-        "usd_tn": 0,
-        "estimado": false
-      },
-      "maiz": {
-        "ars_tn": 0,
-        "mep": 1075.78,
-        "usd_tn": 0,
-        "estimado": false
-      },
-      "girasol": {
-        "ars_tn": 0,
-        "mep": 1075.78,
-        "usd_tn": 0,
         "estimado": false
       }
     },
