@@ -382,7 +382,7 @@
 </div>
 
 <header>
-  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.7</span></div>
+  <div class="logo">🌾 Campo<span>.</span> <span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--muted);vertical-align:middle;" id="appVersion">v0.8</span></div>
   <nav>
     <button class="active" onclick="showPage('stock', this)"><span class="full">Stock</span><span class="short">Stock</span></button>
     <button onclick="showPage('gastos', this)"><span class="full">Gastos</span><span class="short">Gastos</span></button>
@@ -849,17 +849,28 @@ async function guardarPreciosModal() {
   if (!fecha) { alert('Ingresá la fecha.'); return; }
   if (!soja && !maiz && !girasol && !trigo) { alert('Ingresá al menos un precio.'); return; }
 
-  livePrices.Soja    = soja;
-  livePrices['Maíz'] = maiz;
-  livePrices.Girasol = girasol;
-  livePrices.Trigo   = trigo;
+  livePrices.Soja    = soja    != null ? soja    : livePrices.Soja;
+  livePrices['Maíz'] = maiz    != null ? maiz    : livePrices['Maíz'];
+  livePrices.Girasol = girasol != null ? girasol : livePrices.Girasol;
+  livePrices.Trigo   = trigo   != null ? trigo   : livePrices.Trigo;
   const p = fecha.split('-');
   livePrices.fecha = p[2] + '/' + p[1] + '/' + p[0];
   updatePricesBar();
 
+  // No completar un cereal (dejarlo en blanco en el formulario) nunca debe
+  // borrar un valor real que ya existiera para esa fecha — se completa con
+  // lo que ya había guardado, solo se pisa lo que sí se tipeó ahora.
   const hist = loadHistorico();
   const idx = hist.findIndex(h => h.fecha === fecha);
-  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, Trigo: trigo, fuente: 'BCR' };
+  const prev = idx >= 0 ? hist[idx] : null;
+  const entry = {
+    fecha,
+    Soja: soja != null ? soja : (prev ? prev.Soja : null),
+    'Maíz': maiz != null ? maiz : (prev ? prev['Maíz'] : null),
+    Girasol: girasol != null ? girasol : (prev ? prev.Girasol : null),
+    Trigo: trigo != null ? trigo : (prev ? prev.Trigo : null),
+    fuente: 'BCR',
+  };
   if (idx >= 0) hist[idx] = entry; else hist.push(entry);
   hist.sort((a,b) => a.fecha.localeCompare(b.fecha));
   saveHistorico(hist);
@@ -1176,9 +1187,17 @@ async function sincronizarHistoricoDesdeDB() {
   const hist = loadHistorico();
   const porFecha = Object.fromEntries(hist.map(h => [h.fecha, h]));
   data.forEach(row => {
+    // Si la fila de la base no tiene un cereal (ej. una importación de Excel
+    // de un solo cereal), no hay que pisar con null un valor real que ya
+    // estuviera cargado localmente (del seed, de data/precios.json, etc.).
+    const prev = porFecha[row.fecha];
     porFecha[row.fecha] = {
-      fecha: row.fecha, Soja: row.soja, 'Maíz': row.maiz, Girasol: row.girasol, Trigo: row.trigo,
-      fuente: row.fuente || 'BCR',
+      fecha: row.fecha,
+      Soja: row.soja != null ? row.soja : (prev ? prev.Soja : null),
+      'Maíz': row.maiz != null ? row.maiz : (prev ? prev['Maíz'] : null),
+      Girasol: row.girasol != null ? row.girasol : (prev ? prev.Girasol : null),
+      Trigo: row.trigo != null ? row.trigo : (prev ? prev.Trigo : null),
+      fuente: row.fuente || (prev ? prev.fuente : null) || 'BCR',
     };
   });
   saveHistorico(Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha)));
@@ -2056,9 +2075,19 @@ async function agregarPrecioHistorico() {
   const girasol = parseFloat(document.getElementById('hGirasol').value) || null;
   const trigo   = parseFloat(document.getElementById('hTrigo').value) || null;
   if (!fecha) { alert('Ingresá la fecha.'); return; }
+  // Igual que en "Cargar precios del día": no completar un cereal no debe
+  // borrar un valor real que ya existiera para esa fecha.
   const hist = loadHistorico();
   const idx = hist.findIndex(h => h.fecha === fecha);
-  const entry = { fecha, Soja: soja, 'Maíz': maiz, Girasol: girasol, Trigo: trigo, fuente: 'Manual' };
+  const prev = idx >= 0 ? hist[idx] : null;
+  const entry = {
+    fecha,
+    Soja: soja != null ? soja : (prev ? prev.Soja : null),
+    'Maíz': maiz != null ? maiz : (prev ? prev['Maíz'] : null),
+    Girasol: girasol != null ? girasol : (prev ? prev.Girasol : null),
+    Trigo: trigo != null ? trigo : (prev ? prev.Trigo : null),
+    fuente: 'Manual',
+  };
   if (idx >= 0) hist[idx] = entry;
   else hist.push(entry);
   hist.sort((a,b) => a.fecha.localeCompare(b.fecha));
@@ -2494,24 +2523,31 @@ async function cargarPreciosAutomaticos() {
   const fechas = Object.keys(db.precios).sort();
   if (!fechas.length) return;
 
-  // Completa el histórico con fechas que todavía no estén cargadas —
-  // nunca pisa un dato que ya exista (importado a mano o del seed).
+  // Completa el histórico cereal por cereal, no fecha por fecha: si la
+  // fecha ya existe pero le falta un cereal puntual (ej. una fila de la
+  // base que solo traía Trigo, o esta corrida terminó antes que la
+  // sincronización con la base), igual se completa ese cereal — nunca se
+  // pisa un valor real que ya esté cargado.
   const hist = loadHistorico();
-  const existentes = new Set(hist.map(h => h.fecha));
+  const porFecha = Object.fromEntries(hist.map(h => [h.fecha, h]));
   let agregados = 0;
   for (const fecha of fechas) {
-    if (existentes.has(fecha)) continue;
     const dia = db.precios[fecha];
-    const entry = { fecha, fuente: 'BCR-auto' };
+    const entry = porFecha[fecha] || { fecha, fuente: 'BCR-auto' };
+    let huboCambio = !porFecha[fecha];
     for (const [clave, nombre] of Object.entries(CLAVE)) {
-      if (dia[clave]) entry[nombre] = dia[clave].usd_tn;
+      if (dia[clave] && entry[nombre] == null) {
+        entry[nombre] = dia[clave].usd_tn;
+        huboCambio = true;
+      }
     }
-    hist.push(entry);
-    agregados++;
+    if (huboCambio) {
+      porFecha[fecha] = entry;
+      agregados++;
+    }
   }
   if (agregados) {
-    hist.sort((a, b) => a.fecha.localeCompare(b.fecha));
-    saveHistorico(hist);
+    saveHistorico(Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha)));
   }
 
   // Actualiza la barra de precios solo si el dato automático es más nuevo
@@ -2674,7 +2710,10 @@ async function importarExcel() {
       filas.forEach(({ fecha, precioArs }) => {
         const tc = getMep(fecha);
         const precioUsd = Math.round((precioArs / tc) * 100) / 100;
-        if (!histMap[fecha]) histMap[fecha] = { fecha, Soja: null, 'Maíz': null, Girasol: null, Trigo: null, fuente: 'BCR/MEP' };
+        // No forzar null en los otros 3 cereales: si ya había un valor real
+        // para esa fecha (de otra importación o del histórico automático),
+        // no hay que perderlo solo porque este Excel es de un solo cereal.
+        if (!histMap[fecha]) histMap[fecha] = { fecha, fuente: 'BCR/MEP' };
         histMap[fecha][cereal] = precioUsd;
         importados++;
       });
